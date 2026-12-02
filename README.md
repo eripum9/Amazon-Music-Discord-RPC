@@ -1,14 +1,23 @@
+<div align="center">
+
+<img src="Windows/icon.png" width="96" alt="Amazon Music RPC icon">
+
 # Amazon Music RPC
 
-Spotify-style Discord Rich Presence for Amazon Music on Windows and macOS.
+### Spotify-style Discord Rich Presence for Amazon Music on Windows and macOS.
 
-Show your Amazon Music songs, album art, pause state, and live timer on Discord.
+Show your current songs, album art, pause state, and live timer on Discord.
 
-![Windows stable](https://img.shields.io/badge/Windows-stable-blue)
-![macOS beta](https://img.shields.io/badge/macOS-beta-orange)
-![Python](https://img.shields.io/badge/python-3.11%2B-yellow)
+![Windows stable](https://img.shields.io/badge/Windows-stable-blue) ![macOS beta](https://img.shields.io/badge/macOS-beta-orange) ![Python](https://img.shields.io/badge/python-3.11%2B-yellow)
 
-[Download stable Windows release](https://github.com/eripum9/Amazon-Music-Discord-RPC/releases/latest) · [macOS beta guide](docs/macos-beta.md) · [View Demo](https://eripum9.github.io/Amazon-Music-Discord-RPC/#demo) · [Troubleshooting](https://eripum9.github.io/Amazon-Music-Discord-RPC/wiki/troubleshooting/) · [Privacy & Security](https://eripum9.github.io/Amazon-Music-Discord-RPC/wiki/privacy/)
+[Download for Windows](https://github.com/eripum9/Amazon-Music-Discord-RPC/releases/latest) · [macOS beta guide](docs/macos-beta.md) · [View Demo](https://eripum9.github.io/Amazon-Music-Discord-RPC/#demo)
+
+</div>
+
+> [!IMPORTANT]
+> Amazon Music RPC is an unofficial community project and is not affiliated with Amazon or Discord. Windows is the stable platform; macOS support is currently in beta.
+
+[Troubleshooting](https://eripum9.github.io/Amazon-Music-Discord-RPC/wiki/troubleshooting/) · [Privacy & Security](https://eripum9.github.io/Amazon-Music-Discord-RPC/wiki/privacy/)
 
 - ✅ Shows current song, artist, album art, and timer on Discord
 - ✅ Lets you display the artist, album, track, or app name after Discord's “Listening to” label
