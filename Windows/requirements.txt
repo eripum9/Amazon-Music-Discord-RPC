@@ -2,8 +2,8 @@ winsdk==1.0.0b10
 pypresence==4.6.2
 requests==2.34.2
 Pillow==13.0.0
-PySide6-Essentials==6.12.0
+PySide6-Essentials==6.12.1
 pywebview==6.2.1
-pylast==7.2.0
+pylast==7.3.0
 liblistenbrainz==0.7.0
-cryptography==50.0.2
+cryptography==51.0.1
