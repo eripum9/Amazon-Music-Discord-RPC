@@ -60,7 +60,7 @@ if (-not $Makensis) {
 }
 
 New-Item -ItemType Directory -Path $BundleDir -Force | Out-Null
-$Output = Join-Path $BundleDir "Amazon Music RPC v6 Native_${Version}_x64-setup.exe"
+$Output = Join-Path $BundleDir "AmazonMusicRPC_Setup.exe"
 $NsiScript = Join-Path $PSScriptRoot 'native.nsi'
 
 Push-Location $V6Root
@@ -74,4 +74,6 @@ finally {
     Pop-Location
 }
 
-Write-Output "Created $Output"
+$Hash = (Get-FileHash -LiteralPath $Output -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -LiteralPath "$Output.sha256" -Value "$Hash  AmazonMusicRPC_Setup.exe" -Encoding ascii
+Write-Output "Created $Output and $Output.sha256"

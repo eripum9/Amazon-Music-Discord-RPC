@@ -2,7 +2,7 @@
 use crate::{App, Command, show};
 use amrpc_core::playback::Track;
 use serde_json::{Value, json};
-use std::{io::Write, time::Duration};
+use std::io::Write;
 use tokio::task::spawn_blocking;
 
 type Reply = Result<Value, String>;
@@ -143,20 +143,7 @@ pub async fn handle(app: &App, label: &'static str, action: &str, a: Value) -> R
             return Ok(ok);
         }
         "updates" | "check_for_updates" => {
-            let result = updates().await?;
-            if action == "updates" {
-                let msg = if result["has_update"] == true {
-                    "A new release is available on GitHub."
-                } else {
-                    "No newer stable version is available."
-                };
-                rfd::AsyncMessageDialog::new()
-                    .set_title("Amazon Music RPC")
-                    .set_description(msg)
-                    .show()
-                    .await;
-            }
-            return Ok(result);
+            return crate::updater::check(app, action == "updates").await;
         }
         _ => (),
     }
@@ -298,52 +285,6 @@ async fn browse(url: String) -> Reply {
     Ok(json!({"ok":true}))
 }
 
-pub async fn check_in_background() {
-    tokio::time::sleep(Duration::from_secs(8)).await;
-    if let Ok(result) = updates().await
-        && result["has_update"] == true
-    {
-        let answer = rfd::AsyncMessageDialog::new()
-            .set_title("Amazon Music RPC")
-            .set_description("A new version is available. Open the GitHub release page?")
-            .set_buttons(rfd::MessageButtons::YesNo)
-            .show()
-            .await;
-        if answer == rfd::MessageDialogResult::Yes {
-            let _ = browse(format!("{REPO}/releases/latest")).await;
-        }
-    }
-}
-
-async fn updates() -> Reply {
-    let response = reqwest::Client::builder()
-        .user_agent("AmazonMusicRPC/6")
-        .timeout(Duration::from_secs(8))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|_| "HTTP unavailable")?
-        .get("https://api.github.com/repos/eripum9/Amazon-Music-Discord-RPC/releases/latest")
-        .send()
-        .await
-        .map_err(|_| "GitHub unavailable")?
-        .error_for_status()
-        .map_err(|_| "GitHub unavailable")?;
-    let data: Value = response
-        .json()
-        .await
-        .map_err(|_| "Unexpected GitHub response")?;
-    let version = semver::Version::parse(
-        data["tag_name"]
-            .as_str()
-            .unwrap_or("")
-            .trim_start_matches('v'),
-    )
-    .map_err(|_| "Invalid version")?;
-    Ok(
-        json!({"has_update":version>semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap(),"version":version.to_string(),"release_url":format!("{REPO}/releases/latest")}),
-    )
-}
-
 async fn export(app: &App, report: bool) -> Reply {
     let name = if report {
         "AmazonMusicRPC_Diagnostics.zip"
@@ -366,10 +307,7 @@ async fn export(app: &App, report: bool) -> Reply {
     let bytes = serde_json::to_vec_pretty(&contents).map_err(|_| "Export unavailable")?;
     spawn_blocking(move || -> std::io::Result<()> {
         if report {
-            let mut zip = zip::ZipWriter::new(std::fs::File::create(path)?);
-            zip.start_file("diagnostics.json", zip::write::SimpleFileOptions::default())?;
-            zip.write_all(&bytes)?;
-            zip.finish()?;
+            write_report(&path, &bytes)?;
         } else {
             std::fs::write(path, bytes)?
         }
@@ -379,4 +317,24 @@ async fn export(app: &App, report: bool) -> Reply {
     .map_err(|_| "Export failed")?
     .map_err(|_| "Could not write export")?;
     Ok(json!({"ok":true,"path":file.path()}))
+}
+
+fn write_report(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(path)?);
+    zip.start_file("diagnostics.json", zip::write::SimpleFileOptions::default())?;
+    zip.write_all(bytes)?;
+    zip.finish()?;
+    Ok(())
+}
+
+#[test]
+fn diagnostics_archive_contains_only_the_exported_report() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("report.zip");
+    let report = br#"{"track":null,"running":true}"#;
+    write_report(&path, report).unwrap();
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
+    assert_eq!(archive.len(), 1);
+    let entry = archive.by_name("diagnostics.json").unwrap();
+    assert_eq!(std::io::read_to_string(entry).unwrap().as_bytes(), report);
 }

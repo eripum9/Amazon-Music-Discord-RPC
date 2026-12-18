@@ -29,8 +29,11 @@ The only remaining JavaScript runs in Amazon Music itself. Keep the official
 Slint badge in the public [repository README](../README.md) before distributing
 v6 under the [Slint desktop license](https://github.com/slint-ui/slint/blob/master/LICENSES/LicenseRef-Slint-Royalty-free-2.0.md).
 The bundled [Lucide icons](desktop/icons/lucide/LICENSE) come from lucide-static 0.577.0.
-The unsigned native installer is under target/release/bundle/nsis. No release
-workflow is invoked.
+Packaging writes the unsigned `AmazonMusicRPC_Setup.exe` and matching
+`AmazonMusicRPC_Setup.exe.sha256` under `target/release/bundle/nsis`. It
+does not publish either file. Windows lists the app as **Amazon Music RPC**
+by PumpgunStudios. The internal uninstall key is unchanged so existing
+previews upgrade in place.
 
 The normal entry point is target/release/amazon-music-rpc-v6.exe.
 Exit v5 before testing actual presence to avoid competing clients. First run
@@ -66,10 +69,14 @@ Discard. Last.fm, ListenBrainz and token management are under Scrobbling.
 
 The migration carries over the actual v5 Windows sign-in entry, optional metadata
 shortcut, privacy preferences, corrections, custom covers and completed setup.
-It leaves the v5 program and data intact. To roll back, disable v6 startup, quit
-v6 and enable startup in v5 again if needed. Do not run both clients together.
+After migration, interactive setup asks whether to remove the old v5 program.
+Choose **No** (the default) to keep it. **Yes** removes recognized v5 files,
+shortcuts and registration only for the standard per-user installation. It
+keeps your v5 profile, saved accounts and Amazify plugin. Do not run the old
+uninstaller for this cleanup. To roll back, disable v6 startup, quit v6,
+reinstall v5 if necessary and enable v5 startup again. Do not run both clients together.
 Silent installs skip copying unless invoked with /S /MIGRATEV5; that option
-does not replace an existing v6 profile.
+does not replace an existing v6 profile. Silent installs never remove v5.
 
 Settings > Backup & Support > Import settings remains public-only. It never
 imports credentials from arbitrary JSON. v6 uses per-user Windows DPAPI.
@@ -78,6 +85,17 @@ The public Last.fm application credentials match v5
 for normal browser authorization. A custom application key needs its matching
 secret in the credential store or AMRPC_LASTFM_API_SECRET at runtime.
 Never commit personal session keys or tokens.
+
+## Checking for updates
+
+Use the tray or Settings to check manually. When automatic checks are enabled,
+the app also checks GitHub after startup once setup is complete. It offers only
+newer stable releases, asks before downloading, verifies the installer against
+the release checksum and any GitHub asset digests, then asks before launching
+setup. Save pending edits first. The checksum is not a code signature.
+
+To test a real public download without launching the installer, run
+`cargo test --locked -p amazon-music-rpc-v6 live_release_download -- --ignored`.
 
 ## Architecture and limits
 
@@ -98,8 +116,7 @@ Never commit personal session keys or tokens.
   provider cannot be recalled.
 - desktop: native Slint UI, tray-icon, single-instance routing, native dialogs, startup,
   public settings export/import, diagnostics archive and update checks.
-  Update checks are informational; there is no v6 installer download or
-  replacement flow yet. Diagnostics is session-only. The Tests panel reports
+  Diagnostics is session-only. The Tests panel reports
   current health, not the full v5 self-test suite. No release approval implied.
 
 See [performance and validation](PERFORMANCE.md) for measurements and remaining

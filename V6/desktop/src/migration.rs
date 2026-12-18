@@ -68,7 +68,7 @@ fn handoff(run: &RegKey, old: Option<String>, config: &serde_json::Value) -> Res
     Ok(())
 }
 
-pub fn run(replace: bool) -> Result<i32, i32> {
+pub fn guard() -> Result<(crate::instance::Instance, OwnedHandle), i32> {
     let _v6 = crate::instance::claim("migration")
         .map_err(|_| BUSY)?
         .ok_or(BUSY)?;
@@ -82,6 +82,11 @@ pub fn run(replace: bool) -> Result<i32, i32> {
         }
         guard
     };
+    Ok((_v6, _v5))
+}
+
+pub fn run(replace: bool) -> Result<i32, i32> {
+    let _guard = guard()?;
     let profile = profile().map_err(|_| PROFILE)?;
     let run = RegKey::predef(HKEY_CURRENT_USER)
         .create_subkey(r"Software\Microsoft\Windows\CurrentVersion\Run")

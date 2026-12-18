@@ -56,7 +56,7 @@ pub fn tray() -> Result<tray_icon::TrayIcon, Box<dyn std::error::Error>> {
         }
     }));
     Ok(TrayIconBuilder::new()
-        .with_tooltip("Amazon Music RPC v6")
+        .with_tooltip("Amazon Music RPC")
         .with_icon(icon)
         .build()?)
 }

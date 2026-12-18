@@ -7,8 +7,10 @@ mod lastfm;
 mod migration;
 mod native;
 mod plugin;
+mod retire;
 mod runtime;
 mod shortcut;
+mod updater;
 
 use amrpc_config::Store;
 use runtime::Command;
@@ -117,6 +119,9 @@ impl State {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let start = Instant::now();
     let args: Vec<_> = std::env::args().collect();
+    if args.len() == 2 && args[1] == "--retire-v5" {
+        std::process::exit(retire::run().err().unwrap_or(0));
+    }
     if args.get(1).is_some_and(|s| s == "--migrate-v5") {
         let replace = match &args[2..] {
             [] => false,
@@ -183,7 +188,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         instance.listen()?
     }
     if check {
-        tokio::spawn(bridge::check_in_background());
+        tokio::spawn(updater::check_in_background(state.clone()));
     }
     if !preview {
         tokio::task::spawn_blocking(|| {

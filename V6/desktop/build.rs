@@ -30,7 +30,7 @@ fn main() {
         .unwrap();
     winresource::WindowsResource::new()
         .set_icon(icon.to_str().unwrap())
-        .set("ProductName", "Amazon Music RPC v6")
+        .set("ProductName", "Amazon Music RPC")
         .set("FileDescription", "Amazon Music RPC")
         .set("CompanyName", "PumpgunStudios")
         .compile()

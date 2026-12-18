@@ -770,6 +770,11 @@ impl Panel {
             ui.on_run_action(move |action| {
                 let action = action.as_str(); let mut d = d.borrow_mut();
                 if d.busy { return; }
+                if action == "check_for_updates" && changed(&d) {
+                    d.status = "Save or discard your changes before updating.".into();
+                    if let Some(ui) = weak.upgrade() {render(&ui, &d);}
+                    return;
+                }
                 if action == "add_album" || action.starts_with("remove_album:") {
 
                     if let Some(albums) = d.values["custom_albums"].as_array_mut() {
@@ -904,7 +909,9 @@ impl Panel {
                     format!("Token valid: {}", value["user_name"].as_str().unwrap_or(""))
                 }
                 "check_for_updates" => {
-                    if value["has_update"] == true {
+                    if value["launched"] == true {
+                        "Installer opened. Complete setup to update.".into()
+                    } else if value["has_update"] == true {
                         format!(
                             "Update available: {}",
                             value["version"].as_str().unwrap_or("")

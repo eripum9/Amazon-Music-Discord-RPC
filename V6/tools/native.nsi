@@ -23,7 +23,10 @@ RequestExecutionLevel user
   !error "APP_ICON_PATH must be provided by build-native.ps1"
 !endif
 
-!define PRODUCT "Amazon Music RPC v6 Native"
+!define PRODUCT "Amazon Music RPC"
+; Keep the preview's private directory and registry identity for in-place upgrades.
+!define PREVIEW "Amazon Music RPC v6 Native"
+!define V5_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F2B3A1E-4C5D-6E7F-8A9B-0C1D2E3F4A5B}_is1"
 !define APP_EXE "amazon-music-rpc-v6.exe"
 !define STARTUP_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define STARTUP_VALUE "AmazonMusicRPCv6"
@@ -35,7 +38,7 @@ Var MigrationFlag
 
 Name "${PRODUCT} ${APP_VERSION}"
 OutFile "${OUTPUT_FILE}"
-InstallDir "$LOCALAPPDATA\Programs\${PRODUCT}"
+InstallDir "$LOCALAPPDATA\Programs\AmazonMusicRPC"
 InstallDirRegKey HKCU "${UNINSTALL_KEY}" "InstallLocation"
 Icon "${APP_ICON_PATH}"
 UninstallIcon "${APP_ICON_PATH}"
@@ -57,7 +60,7 @@ VIAddVersionKey "LegalCopyright" "Copyright (c) eripum9"
 Page custom MigrationPage MigrationLeave
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
-!define MUI_FINISHPAGE_RUN_TEXT "Launch Amazon Music RPC v6"
+!define MUI_FINISHPAGE_RUN_TEXT "Launch Amazon Music RPC"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -109,7 +112,7 @@ Function MigrationPage
   ${Else}
     ${NSD_Check} $MigrateBox
   ${EndIf}
-  ${NSD_CreateLabel} 0 119u 100% 27u "Quit v5 from the tray before copying. Its installation and profile will remain available for rollback."
+  ${NSD_CreateLabel} 0 119u 100% 27u "Quit v5 from the tray before copying. Setup keeps your v5 profile and asks before removing the old application."
   Pop $0
   nsDialogs::Show
 FunctionEnd
@@ -172,18 +175,57 @@ Function MigrateProfile
     MessageBox MB_OK|MB_ICONINFORMATION "Settings copied. No usable saved credentials were found for $1. Reconnect in Settings > Scrobbling." /SD IDOK
 FunctionEnd
 
+Function OfferRetirement
+  IfSilent done
+  IfFileExists "${V6_PROFILE}\migrated-v5" 0 done
+  IfFileExists "${V6_PROFILE}\startup-v5.pending" done
+  ReadRegStr $0 HKCU "${V5_KEY}" "DisplayName"
+  StrCmp $0 "${PRODUCT}" 0 done
+  MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION "Remove the old Python v5 application?$\r$\n$\r$\nThis removes the old program and its shortcuts, but keeps your v5 profile, saved credentials and Amazify plugin. Choose No to keep v5 installed for rollback." IDNO done
+  retry:
+    ClearErrors
+    ExecWait '"$INSTDIR\${APP_EXE}" --retire-v5' $0
+    IfErrors failed
+    StrCmp $0 0 done
+    StrCmp $0 11 incomplete failed
+  incomplete:
+    MessageBox MB_OK|MB_ICONINFORMATION "Kept v5. Check the migrated v6 profile and make sure v5 is not enabled at Windows sign-in before trying again."
+    Goto done
+  failed:
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Could not finish removing v5. Close both apps and retry, or cancel to keep the new installation. Only the original per-user v5 location is supported. Do not run the old uninstaller: it removes the Amazify plugin." IDRETRY retry
+  done:
+FunctionEnd
+
+!macro StopNative
+  IfFileExists "$INSTDIR\${APP_EXE}" 0 stopped
+  retryStop:
+    ExecWait '"$INSTDIR\${APP_EXE}" --quit'
+    StrCpy $2 50
+  waitStop:
+    System::Call 'kernel32::CreateFileW(w "$INSTDIR\${APP_EXE}", i 0x40000000, i 0, p 0, i 3, i 128, p 0)p.r1'
+    StrCmp $1 -1 busy
+    System::Call 'kernel32::CloseHandle(p r1)'
+    Goto stopped
+  busy:
+    Sleep 100
+    IntOp $2 $2 - 1
+    IntCmp $2 0 timeout timeout waitStop
+  timeout:
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Close Amazon Music RPC from the tray and retry." /SD IDCANCEL IDRETRY retryStop
+    SetErrorLevel 1
+    Abort "Amazon Music RPC is still in use."
+  stopped:
+!macroend
+
 Section "Install" SEC_INSTALL
   SetShellVarContext current
-  IfFileExists "$INSTDIR\${APP_EXE}" 0 +3
-    Exec '"$INSTDIR\${APP_EXE}" --quit'
-    Sleep 1200
+  IfFileExists "$INSTDIR\AmazonMusicRPC.exe" 0 +3
+    SetErrorLevel 1
+    Abort "Choose a separate folder from the Python v5 installation."
+  !insertmacro StopNative
   SetOutPath "$INSTDIR"
   File "${APP_EXE_PATH}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-
-  CreateDirectory "$SMPROGRAMS\Amazon Music RPC v6 Native"
-  CreateShortcut "$SMPROGRAMS\Amazon Music RPC v6 Native\Amazon Music RPC v6 Native.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
-  CreateShortcut "$DESKTOP\Amazon Music RPC v6 Native.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
 
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${PRODUCT}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${APP_VERSION}"
@@ -198,19 +240,32 @@ Section "Install" SEC_INSTALL
   ${If} $Migration == 3
     Call MigrateProfile
   ${EndIf}
+  Call OfferRetirement
+  Delete "$SMPROGRAMS\${PREVIEW}\${PREVIEW}.lnk"
+  RMDir "$SMPROGRAMS\${PREVIEW}"
+  Delete "$DESKTOP\${PREVIEW}.lnk"
+  CreateDirectory "$SMPROGRAMS\AmazonMusicRPC"
+  CreateShortcut "$SMPROGRAMS\AmazonMusicRPC\${PRODUCT}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
+  ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "DesktopShortcut"
+  StrCmp $0 "$DESKTOP\${PRODUCT}.lnk" makeDesktop
+  IfFileExists "$DESKTOP\${PRODUCT}.lnk" done
+  makeDesktop:
+    CreateShortcut "$DESKTOP\${PRODUCT}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
+    WriteRegStr HKCU "${UNINSTALL_KEY}" "DesktopShortcut" "$DESKTOP\${PRODUCT}.lnk"
+  done:
 SectionEnd
 
 Section "Uninstall"
   SetShellVarContext current
-  IfFileExists "$INSTDIR\${APP_EXE}" 0 +3
-    Exec '"$INSTDIR\${APP_EXE}" --quit'
-    Sleep 1200
+  !insertmacro StopNative
 
   ; This is the v6 value used by the app. Do not touch other startup entries.
   DeleteRegValue HKCU "${STARTUP_KEY}" "${STARTUP_VALUE}"
-  Delete "$SMPROGRAMS\Amazon Music RPC v6 Native\Amazon Music RPC v6 Native.lnk"
-  RMDir "$SMPROGRAMS\Amazon Music RPC v6 Native"
-  Delete "$DESKTOP\Amazon Music RPC v6 Native.lnk"
+  Delete "$SMPROGRAMS\AmazonMusicRPC\${PRODUCT}.lnk"
+  RMDir "$SMPROGRAMS\AmazonMusicRPC"
+  ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "DesktopShortcut"
+  StrCmp $0 "$DESKTOP\${PRODUCT}.lnk" 0 +2
+    Delete "$DESKTOP\${PRODUCT}.lnk"
 
   Delete "$INSTDIR\${APP_EXE}"
   Delete "$INSTDIR\Uninstall.exe"
