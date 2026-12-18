@@ -1,0 +1,106 @@
+# Amazon Music RPC v6 Windows development preview
+
+This is a parallel Rust/Slint implementation, not a released upgrade.
+Use the [existing Python Windows instructions](../README.md) for v5. They do
+not require Cargo, Node, or this directory. The proposed Legacy/LTS designation
+starts when v6 ships, not during preview development. At that point v5
+maintenance is limited to security, necessary dependencies, and build/core
+functionality fixes. Keep its independent build path.
+
+## Build and run
+
+Use x64 Windows with Visual Studio C++ tools, a Windows SDK and rustup.
+For packaging only, install NSIS 3 with makensis.exe on PATH. The packaging
+script also recognizes the cached NSIS compiler from the former Tauri build.
+Run from this directory:
+
+```powershell
+cargo test --workspace --locked
+cargo clippy --workspace --locked --all-targets -- -D warnings
+cargo run --release --locked -p amazon-music-rpc-v6 -- --preview --settings
+.\tools\build-native.ps1
+```
+
+Rustup selects the pinned toolchain and Cargo.lock pins the dependencies.
+The five native windows are compiled using Slint 1.19.1 with the winit
+backend and software renderer. No Python, Node.js, Tauri or WebView2 is
+needed to build or run v6. The Python pin is for the optional v5 benchmark.
+The only remaining JavaScript runs in Amazon Music itself. Keep the official
+Slint badge in the public [repository README](../README.md) before distributing
+v6 under the [Slint desktop license](https://github.com/slint-ui/slint/blob/master/LICENSES/LicenseRef-Slint-Royalty-free-2.0.md).
+The bundled [Lucide icons](desktop/icons/lucide/LICENSE) come from lucide-static 0.577.0.
+The unsigned native installer is under target/release/bundle/nsis. No release
+workflow is invoked.
+
+The normal entry point is target/release/amazon-music-rpc-v6.exe.
+Exit v5 before testing actual presence to avoid competing clients. First run
+opens the setup wizard. Run again with --settings, --wizard, --diagnostics, --picker,
+--tray or --quit to route a request to the existing instance. --startup
+starts minimized. --preview uses a temporary profile with media, Discord,
+startup writes and Amazon launch disconnected. Do not enter credentials in
+preview. --benchmark runs the window exercise and quits.
+
+The new profile is separate under %APPDATA%/dev.eripum9.amazonmusicrpc.v6.
+Settings opens with Startup & Presence and Amazon Metadata expanded. Each
+category remembers its own open or closed state independently of Save and
+Discard. Last.fm, ListenBrainz and token management are under Scrobbling.
+
+## Upgrading an installed v5 profile
+
+1. Save pending edits and quit both tray apps. Run the v6 installer under the
+   same Windows account **before uninstalling v5**. The v5 uninstaller deletes
+   its profile, credentials and Amazify integration.
+2. Select **Copy v5 settings and scrobbling accounts to v6**. Setup offers this
+   for %APPDATA%\AmazonMusicRPC\config.json, not a source checkout or backup.
+   The box starts checked on a fresh install and unchecked for an existing v6
+   profile. Checking it replaces v6 settings and accounts, preserving the
+   Echo animation preference and category layout. A previous v6 profile,
+   including its encrypted credentials, is retained at
+   %APPDATA%\dev.eripum9.amazonmusicrpc.v6.before-v5.
+3. Check Settings > Scrobbling and Diagnostics. Setup reads Last.fm sessions,
+   custom application secrets and ListenBrainz tokens from v5 Windows Credential
+   Manager, its DPAPI fallback or older inline settings. It verifies the new
+   DPAPI files locally without submitting tracks or checking account validity.
+   Missing credentials require reconnection. Repeat installs do not reimport
+   cleared credentials. If setup is interrupted, rerun it to finish.
+
+The migration carries over the actual v5 Windows sign-in entry, optional metadata
+shortcut, privacy preferences, corrections, custom covers and completed setup.
+It leaves the v5 program and data intact. To roll back, disable v6 startup, quit
+v6 and enable startup in v5 again if needed. Do not run both clients together.
+Silent installs skip copying unless invoked with /S /MIGRATEV5; that option
+does not replace an existing v6 profile.
+
+Settings > Backup & Support > Import settings remains public-only. It never
+imports credentials from arbitrary JSON. v6 uses per-user Windows DPAPI.
+The public Last.fm application credentials match v5
+(see [SECURITY.md](../SECURITY.md#tokens-and-secrets)). No environment variable is needed
+for normal browser authorization. A custom application key needs its matching
+secret in the credential store or AMRPC_LASTFM_API_SECRET at runtime.
+Never commit personal session keys or tokens.
+
+## Architecture and limits
+
+- core: platform-neutral playback normalization, matching, corrections,
+  privacy, timeline and scrobble eligibility. media: persistent Windows
+  SMTC and bounded toast enrichment. discord: local named pipes.
+- enhanced: opt-in, read-only transport probing and status widget on the
+  same validated CDP session. Use Launch Amazon Music Now with Amazon closed.
+  Reconnect retries a known endpoint; it does not kill a running app. On
+  restart, with automatic reconnect enabled, the last verified v6 launch port
+  is only a hint. Process and page verification still run before use. A
+  verified Store install or a trusted explicit desktop path is required.
+  AMRPC_DEVTOOLS_PORT and enabled Amazify plugin state are candidate hints,
+  never proof of ownership. On normal startup, v6 updates the existing RPC bridge manifest and adds an Echo icon for when the plugin is waiting or RPC is stopped. The bridge receives a read-only protocol 1 status summary on verified sessions. v6 never installs or enables Amazify, replaces its scripts, or accepts commands from the page. A v5 startup may restore the v5 plugin manifest.
+- services: asynchronous provider search and native scrobbling. No durable
+  retry queue yet. The preview does not blindly retransmit partially accepted
+  submissions. Privacy cancels pending tasks; data already accepted by a
+  provider cannot be recalled.
+- desktop: native Slint UI, tray-icon, single-instance routing, native dialogs, startup,
+  public settings export/import, diagnostics archive and update checks.
+  Update checks are informational; there is no v6 installer download or
+  replacement flow yet. Diagnostics is session-only. The Tests panel reports
+  current health, not the full v5 self-test suite. No release approval implied.
+
+See [performance and validation](PERFORMANCE.md) for measurements and remaining
+acceptance work. No changes to macOS, Android or the separate Amazify project.
