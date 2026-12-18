@@ -2,6 +2,14 @@
 
 Use this to review and publish a release draft created by the **Build Draft Release** workflow. Do not upload a locally built installer as an official release.
 
+## Rust v6 Readiness
+
+Complete these before the first native Windows release. Keep the Python v5 checks independent.
+
+- [ ] Port relevant v5 regression tests to Rust. Replay the same track changes, seeks, pauses, stale metadata and Discord reconnects, and compare the resulting presence.
+- [ ] Add native integration tests for privacy and scrobbling, verified metadata fallback, v5 credential migration, installer rollback and rejected updates. Use isolated profiles and synthetic credentials.
+- [ ] Run `cargo test --locked --workspace` and `cargo clippy --locked --workspace --all-targets -- -D warnings` from `V6` in Windows GitHub Actions. Require both to pass on the release commit and record which opt-in tests ran separately.
+
 ## Create The Draft
 
 - Merge the intended release commit into `master`.
