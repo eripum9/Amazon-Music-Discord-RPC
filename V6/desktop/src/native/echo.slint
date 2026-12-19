@@ -1,0 +1,37 @@
+// MIT License - Copyright (c) 2026 eripum9
+export component Echo inherits Image {
+    in property <string> mode;
+    in property <bool> beat;
+    in property <bool> motion;
+    pure callback paint(int, float, float, float, float, float, float) -> image;
+    private property <bool> playing: mode == "playing";
+    private property <bool> connecting: mode == "connecting";
+    private property <float> phase;
+    private property <float> hop;
+    private property <float> tilt: root.motion && hover.has-hover ? 1 : 0;
+    private property <float> flat: mode == "disconnected" ? 1 : 0;
+    private property <float> strength: playing && root.motion ? 1 : 0;
+    animate strength { duration: root.motion ? 280ms : 0ms; easing: ease-out; }
+    animate tilt { duration: root.motion ? 260ms : 0ms; easing: ease-out; }
+    animate flat { duration: root.motion ? 450ms : 0ms; easing: ease-in-out; }
+    changed beat => {
+        if root.motion && root.playing { root.hop = 1; }
+    }
+    changed mode => {
+        if !root.playing { root.hop = 0; }
+    }
+    changed motion => {
+        if !root.motion { root.hop = 0; root.phase = 0; }
+    }
+    Timer {
+        interval: 40ms;
+        running: root.motion && (root.playing || root.connecting);
+        triggered => {
+            root.phase = mod(root.phase + (root.connecting ? 40 / 1360 : 40 / 1240), 1);
+            root.hop = max(0, root.hop - 40 / 520);
+        }
+    }
+    source: root.paint(round(root.width / 1phx), root.phase, root.strength,
+        root.connecting && root.motion ? root.phase : -1, root.flat, root.tilt, root.hop);
+    hover := TouchArea {}
+}

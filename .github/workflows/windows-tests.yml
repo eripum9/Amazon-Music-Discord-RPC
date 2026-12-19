@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 jobs:
-  windows-tests:
+  python-v5:
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -52,3 +52,49 @@ jobs:
         run: python Windows/release_smoke.py --allow-missing-installer
       - name: Whitespace
         run: git diff --check
+
+  rust-v6:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: V6
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Use the pinned Windows toolchain
+        run: rustup show active-toolchain
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: ~/.cargo/registry/cache
+          key: windows-crates-${{ hashFiles('V6/Cargo.lock') }}
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Rust workspace tests
+        run: cargo test --locked --workspace
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12.10"
+      - name: Test v5 to v6 migration with synthetic Windows credentials
+        run: cargo test --locked -p amrpc-config --test migration python_v5_to_native_profile -- --exact --ignored
+
+  # Keep the protected check name. A skipped or failed suite must not pass it.
+  windows-tests:
+    needs: [python-v5, rust-v6]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require both Windows suites
+        env:
+          PYTHON_RESULT: ${{ needs.python-v5.result }}
+          RUST_RESULT: ${{ needs.rust-v6.result }}
+        run: |
+          echo "Python v5: $PYTHON_RESULT; Rust v6: $RUST_RESULT"
+          test "$PYTHON_RESULT" = success && test "$RUST_RESULT" = success

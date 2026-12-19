@@ -8,6 +8,8 @@ Show your Amazon Music songs, album art, pause state, and live timer on Discord.
 ![macOS beta](https://img.shields.io/badge/macOS-beta-orange)
 ![Python](https://img.shields.io/badge/python-3.11%2B-yellow)
 
+[Windows v6 native preview](V6/README.md) · [<img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" alt="Made with Slint" height="32">](https://slint.dev/)
+
 [Download stable Windows release](https://github.com/eripum9/Amazon-Music-Discord-RPC/releases/latest) · [macOS beta guide](docs/macos-beta.md) · [View Demo](https://eripum9.github.io/Amazon-Music-Discord-RPC/#demo) · [Troubleshooting](https://eripum9.github.io/Amazon-Music-Discord-RPC/wiki/troubleshooting/) · [Privacy & Security](https://eripum9.github.io/Amazon-Music-Discord-RPC/wiki/privacy/)
 
 - ✅ Shows current song, artist, album art, and timer on Discord

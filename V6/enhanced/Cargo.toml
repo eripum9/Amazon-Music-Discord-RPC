@@ -1,0 +1,24 @@
+# MIT License - Copyright (c) 2026 eripum9
+[package]
+name = "amrpc-enhanced"
+version = "6.0.0-dev.1"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+amrpc-core = { path = "../core" }
+serde_json.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+tokio-tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
+futures-util = { version = "0.3", features = ["sink"] }
+percent-encoding = "2"
+rand = "0.9"
+
+[target.'cfg(windows)'.dependencies]
+quick-xml = "0.41"
+windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock",
+    "Win32_Storage_Packaging_Appx", "Win32_System_Threading",
+] }

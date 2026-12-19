@@ -97,7 +97,17 @@ def test_official_release_workflow_keeps_trust_guards():
     requirements = (ROOT / "Windows/requirements.txt").read_text(encoding="utf-8")
     assert "workflow_dispatch:" in workflow
     assert "refs/heads/master" in workflow
-    assert "--require-hashes" in workflow
+    assert "cargo metadata --format-version 1 --no-deps --locked" in workflow
+    assert "cargo test --locked --workspace" in workflow
+    assert "cargo clippy --locked --workspace --all-targets -- -D warnings" in workflow
+    assert "cargo audit --file Cargo.lock" in workflow
+    assert "cargo cyclonedx --all" in workflow
+    assert "V6/tools/build-native.ps1" in workflow
+    assert "V6/tools/test-native-bundle.ps1" in workflow
+    assert "V6/tools/test-native-installer.ps1" in workflow
+    assert "PyInstaller" not in workflow
+    assert "Windows/installer.iss" not in workflow
+    assert "cargo build --release --locked" in (ROOT / "V6/tools/build-native.ps1").read_text(encoding="utf-8")
     assert "origin/master" in workflow
     assert "--draft" in workflow
     assert "gh release create" in workflow
@@ -136,7 +146,7 @@ def test_official_release_workflow_keeps_trust_guards():
         if line.lower().startswith("pillow==")
     )
     assert len(declared_pillow.specifier) == 1
-    assert "--executable Windows/dist/AmazonMusicRPC.exe" in workflow
+    assert "subject-path: V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe" in workflow
     assert "--expected-pillow" not in workflow
 
 
@@ -182,20 +192,26 @@ def test_release_lock_matches_all_declared_dependency_pins():
 def test_pytest_enforces_measurable_coverage_floor():
     config = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     workflow = (ROOT / ".github/workflows/windows-tests.yml").read_text(encoding="utf-8")
-    release = (ROOT / ".github/workflows/release-draft.yml").read_text(encoding="utf-8")
     assert "fail_under = 45" in config
     assert "--cov-fail-under=45" in workflow
-    assert "--cov-fail-under=45" in release
     assert "Pytest with coverage threshold" in workflow
 
 
+def test_required_windows_gate_includes_native_and_legacy_suites():
+    workflow = (ROOT / ".github/workflows/windows-tests.yml").read_text(encoding="utf-8")
+    assert "needs: [python-v5, rust-v6]" in workflow
+    assert "if: always()" in workflow
+    assert 'test "$PYTHON_RESULT" = success && test "$RUST_RESULT" = success' in workflow
+    assert "cargo test --locked --workspace" in workflow
+    assert "cargo clippy --locked --workspace --all-targets -- -D warnings" in workflow
+    assert "python_v5_to_native_profile -- --exact --ignored" in workflow
+
+
 def test_windows_workflows_use_winsdk_wheel_runtime():
-    release = (ROOT / ".github/workflows/release-draft.yml").read_text(encoding="utf-8")
     tests = (ROOT / ".github/workflows/windows-tests.yml").read_text(encoding="utf-8")
     security = (ROOT / ".github/workflows/security.yml").read_text(encoding="utf-8")
-    for workflow in (release, tests, security):
+    for workflow in (tests, security):
         assert 'python-version: "3.12.10"' in workflow
-    assert "--only-binary=winsdk" in release
     assert "--only-binary=winsdk" in tests
 
 

@@ -1,0 +1,35 @@
+[package]
+name = "amazon-music-rpc-v6"
+version = "6.0.0-dev.8"
+edition = "2024"
+license = "MIT"
+build = "build.rs"
+
+[build-dependencies]
+winresource = "0.1"
+image = { version = "0.25", default-features = false, features = ["ico"] }
+resvg = { version = "0.49", default-features = false }
+
+[dependencies]
+ring = "0.17"
+resvg = { version = "0.49", default-features = false }
+windows = {version = "0.62", features = ["Win32_UI_Shell", "Win32_System_Com", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Com_StructuredStorage", "Win32_System_Threading", "Win32_Security", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_UI_HiDpi"] }
+slint = {version = "=1.19.1", default-features = false, features = ["std","backend-winit","renderer-software","compat-1-2","accessibility","unstable-winit-030"] }
+tray-icon = {version = "0.27", default-features = false}
+image = { version = "0.25", default-features = false, features = ["png","jpeg","ico"] }
+tempfile = "3"
+rfd = "0.15"
+open = "5"
+semver = "1"
+zip = {version = "9.10",default-features=false}
+winreg = "0.55"
+amrpc-core = {path="../core"}
+amrpc-config = {path="../config"}
+amrpc-enhanced = {path="../enhanced"}
+amrpc-media = {path="../media"}
+amrpc-services = {path="../services"}
+amrpc-discord = {path="../discord"}
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
