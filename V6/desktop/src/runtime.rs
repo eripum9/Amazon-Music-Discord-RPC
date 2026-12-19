@@ -382,16 +382,24 @@ fn publish(app: &App, value: Value) {
     crate::native::refresh(false);
 }
 
-pub async fn run(app: App, mut commands: mpsc::Receiver<Command>) {
-    let mut c = app.config();
+struct PlaybackChannels {
+    media: watch::Receiver<Option<Track>>,
+    cdp: watch::Receiver<Option<Track>>,
+    health: watch::Receiver<String>,
+    connected: watch::Receiver<Connection>,
+    presence: watch::Sender<Option<Presence>>,
+    prefs: watch::Sender<Value>,
+    notify: watch::Sender<bool>,
+}
+
+pub async fn run(app: App, commands: mpsc::Receiver<Command>) {
     let (notify, notification_rx) = watch::channel(false);
-    let (media_tx, mut media) = watch::channel(None);
-    let (cdp_tx, mut cdp) = watch::channel(None);
-    let (health_tx, mut health) = watch::channel(String::from("Disabled"));
-    let previous_port = app.store.last_metadata_port();
+    let (media_tx, media) = watch::channel(None);
+    let (cdp_tx, cdp) = watch::channel(None);
+    let (health_tx, health) = watch::channel(String::from("Disabled"));
     let (prefs, config_rx) = watch::channel(json!({}));
     let (presence, rx) = watch::channel(None);
-    let (connection, mut connected) = watch::channel(Connection::Disconnected);
+    let (connection, connected) = watch::channel(Connection::Disconnected);
     let dry = app.preview;
     let mut sources = JoinSet::new();
     if !dry {
@@ -407,6 +415,41 @@ pub async fn run(app: App, mut commands: mpsc::Receiver<Command>) {
             .await
         }
     });
+    let channels = PlaybackChannels {
+        media,
+        cdp,
+        health,
+        connected,
+        presence,
+        prefs,
+        notify,
+    };
+    playback_loop(app, commands, channels, amrpc_services::submit).await;
+    sources.abort_all();
+    let _ = time::timeout(Duration::from_secs(2), discord).await;
+    let _ = slint::quit_event_loop();
+}
+
+async fn playback_loop<F>(
+    app: App,
+    mut commands: mpsc::Receiver<Command>,
+    channels: PlaybackChannels,
+    submit: impl Fn(Track, u64, bool, Value) -> F + Clone + Send + 'static,
+) where
+    F: Future<Output = Result<(), String>> + Send,
+{
+    let PlaybackChannels {
+        mut media,
+        mut cdp,
+        mut health,
+        mut connected,
+        presence,
+        prefs,
+        notify,
+    } = channels;
+    let dry = app.preview;
+    let previous_port = app.store.last_metadata_port();
+    let mut c = app.config();
     let mut state = Status {
         providers: app.providers(&c),
         running: !dry,
@@ -669,10 +712,11 @@ pub async fn run(app: App, mut commands: mpsc::Receiver<Command>) {
                     (app.clone(), c.clone(), t.clone(), clock.started);
                 config["lastfm_enabled"] = json!(providers.lastfm);
                 config["listenbrainz_enabled"] = json!(providers.listenbrainz);
+                let submit = submit.clone();
                 submissions.spawn(async move {
                     let result = match app.credentials(config).await {
                         Ok(settings) if app.config()["_revision"] == settings["_revision"] => {
-                            amrpc_services::submit(track, started, now_playing, settings).await
+                            submit(track, started, now_playing, settings).await
                         }
                         Ok(_) => return,
                         Err(_) => Err("Cannot unlock saved credentials".into()),
@@ -692,11 +736,10 @@ pub async fn run(app: App, mut commands: mpsc::Receiver<Command>) {
     app.cancel_search();
     jobs.abort_all();
     submissions.abort_all();
-    sources.abort_all();
-    drop(presence);
-    let _ = time::timeout(Duration::from_secs(2), discord).await;
-    let _ = slint::quit_event_loop();
 }
+
+#[cfg(test)]
+mod integration;
 
 #[cfg(test)]
 mod tests {

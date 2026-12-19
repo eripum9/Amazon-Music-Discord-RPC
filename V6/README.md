@@ -48,6 +48,33 @@ Settings opens with Startup & Presence and Amazon Metadata expanded. Each
 category remembers its own open or closed state independently of Save and
 Discard. Last.fm, ListenBrainz and token management are under Scrobbling.
 
+## Rust test coverage
+
+The Windows workflow runs the locked workspace tests and Clippy above, plus
+`cargo fmt --all -- --check`. The required `windows-tests` result depends on
+both Rust v6 and Python v5. Neither suite substitutes for the other.
+
+The regular suite uses synthetic playback events, isolated IPC peers and
+temporary profiles. CI also runs the following opt-in test with Python 3.12
+and a Windows user credential store. It creates and removes synthetic
+credentials scoped to a temporary path:
+
+```powershell
+cargo test --locked -p amrpc-config --test migration python_v5_to_native_profile -- --exact --ignored
+```
+
+Run live checks individually, not with a workspace-wide `--ignored`. With
+Amazon Music closed and enhanced metadata permitted, the following starts
+the Store app, verifies the listener owner and metadata page, and leaves
+Amazon Music running:
+
+```powershell
+cargo test --locked -p amrpc-enhanced live_store_launch -- --ignored --nocapture
+```
+
+The [release download test](#checking-for-updates) and Last.fm application
+token request also contact live services and are not CI requirements.
+
 ## Upgrading an installed v5 profile
 
 1. Save pending edits and quit both tray apps. Run the v6 installer under the

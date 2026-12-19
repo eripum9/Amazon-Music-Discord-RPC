@@ -6,9 +6,11 @@ Use this to review and publish a release draft created by the **Build Draft Rele
 
 Complete these before the first native Windows release. Keep the Python v5 checks independent.
 
-- [ ] Port relevant v5 regression tests to Rust. Replay the same track changes, seeks, pauses, stale metadata and Discord reconnects, and compare the resulting presence.
-- [ ] Add native integration tests for privacy and scrobbling, verified metadata fallback, v5 credential migration, installer rollback and rejected updates. Use isolated profiles and synthetic credentials.
-- [ ] Run `cargo test --locked --workspace` and `cargo clippy --locked --workspace --all-targets -- -D warnings` from `V6` in Windows GitHub Actions. Require both to pass on the release commit and record which opt-in tests ran separately.
+- [x] Port playback and Discord regression cases for seeks, pauses, repeats, stale metadata, activity clearing and republishing after disconnect.
+- [x] Exercise privacy cancellation, metadata fallback, credential migration, interrupted profile swaps and rejected updates using isolated profiles and synthetic data.
+- [x] Add Windows CI for Rust formatting, locked workspace tests, Clippy and the separate Python-to-Rust credential test. The required `windows-tests` gate depends on both suites.
+- [ ] Confirm both suites passed on the actual release commit. Record the [manual Rust checks](../V6/README.md#rust-test-coverage) separately.
+- [ ] Verify a complete installer rollback in a disposable Windows account, including shortcuts, startup, credentials and the Amazify plugin.
 
 ## Create The Draft
 

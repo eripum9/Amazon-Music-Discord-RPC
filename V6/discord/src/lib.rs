@@ -462,6 +462,9 @@ pub async fn run(
 }
 
 #[cfg(test)]
+mod regression_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use tokio::io::DuplexStream;

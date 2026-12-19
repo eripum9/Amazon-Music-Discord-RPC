@@ -17,7 +17,22 @@ impl Timeline {
     /// Monotonic time accounts for listening. The media clock is only a display hint.
     pub fn observe(&mut self, raw_key: &str, t: &Track, now: u64, wall: u64) -> bool {
         let playing = t.status == "playing";
-        let changed = self.key != raw_key;
+        // A media clock wrapping at the expected end indicates repeat. A stale
+        // sample or the passage of wall time alone must not restart a listen.
+        let repeated = playing
+            && self.playing
+            && t.duration.is_finite()
+            && t.duration > 6.
+            && self
+                .observed
+                .is_some_and(|p| p >= t.duration - 3. && p <= t.duration)
+            && t.position
+                .is_some_and(|p| (0.0..=3.0).contains(&p) && Some(p) != self.observed)
+            && self
+                .position
+                .saturating_add(now.saturating_sub(self.updated))
+                >= (t.duration * 1000.) as u64;
+        let changed = self.key != raw_key || repeated;
         if changed {
             *self = Self {
                 key: raw_key.into(),
