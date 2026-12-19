@@ -163,7 +163,7 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "amazon-music-rpc-v6"
-version = "6.0.0-dev.7"
+version = "6.0.0-dev.8"
 dependencies = [
  "amrpc-config",
  "amrpc-core",
@@ -232,6 +232,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-tungstenite",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

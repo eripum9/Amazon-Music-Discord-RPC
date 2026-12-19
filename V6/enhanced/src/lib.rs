@@ -114,6 +114,15 @@ pub async fn launch(config: Value) -> Result<Option<u16>, String> {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[cfg(windows)]
+    #[tokio::test]
+    #[ignore = "Starts the installed Microsoft Store Amazon Music app with enhanced metadata"]
+    async fn live_store_launch() {
+        let port = launch(json!({"amazon_devtools_enabled":true}))
+            .await
+            .unwrap();
+        println!("Verified Amazon Music metadata session: {port:?}");
+    }
     #[tokio::test]
     async fn disabled_reader_clears_and_never_launches() {
         let (cfg, rx) = watch::channel(json!({"amazon_devtools_auto_launch":true}));

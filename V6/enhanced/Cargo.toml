@@ -17,6 +17,7 @@ rand = "0.9"
 
 [target.'cfg(windows)'.dependencies]
 quick-xml = "0.38"
+windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock",
     "Win32_Storage_Packaging_Appx", "Win32_System_Threading",

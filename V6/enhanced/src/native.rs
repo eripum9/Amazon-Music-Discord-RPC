@@ -12,6 +12,17 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
+use windows::{
+    Win32::{
+        Foundation::RPC_E_CHANGED_MODE,
+        System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+            CoUninitialize,
+        },
+        UI::Shell::{AO_NONE, ApplicationActivationManager, IApplicationActivationManager},
+    },
+    core::HSTRING,
+};
 use windows_sys::Win32::{
     Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, WAIT_TIMEOUT},
     NetworkManagement::IpHelper::*,
@@ -323,33 +334,99 @@ fn installed() -> Option<PathBuf> {
     None
 }
 
+fn activate_store(argument: &str) -> windows::core::Result<()> {
+    // Balance only our own COM initialization. Drop the interface on this worker
+    // before leaving the apartment, including when activation fails.
+    unsafe {
+        let init = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        if init != RPC_E_CHANGED_MODE {
+            init.ok()?;
+        }
+        let result = CoCreateInstance::<_, IApplicationActivationManager>(
+            &ApplicationActivationManager,
+            None,
+            CLSCTX_INPROC_SERVER,
+        )
+        .and_then(|manager| {
+            manager.ActivateApplication(
+                &HSTRING::from(format!("{FAMILY}!{APP_ID}")),
+                &HSTRING::from(argument),
+                AO_NONE,
+            )
+        });
+        if init.is_ok() {
+            CoUninitialize();
+        }
+        result.map(|_| ())
+    }
+}
+
+fn launch_result(
+    direct: std::io::Result<()>,
+    store: bool,
+    activate: impl FnOnce() -> windows::core::Result<()>,
+) -> Result<(), String> {
+    let Err(error) = direct else { return Ok(()) };
+    if !store {
+        return Err(format!("Amazon Music launch failed: {error}"));
+    }
+    activate().map_err(|e| {
+        format!(
+            "Amazon Music launch failed: {error}. Store activation failed ({:#010x}).",
+            e.code().0
+        )
+    })
+}
+
 pub fn launch(launcher: &str, port: u16, reservation: std::net::TcpListener) -> Result<(), String> {
-    let path =
-        if launcher.is_empty() || launcher.eq_ignore_ascii_case(&format!("{FAMILY}!{APP_ID}")) {
-            installed().ok_or("Amazon Music Store installation could not be verified")?
-        } else {
-            let image = launcher.replace('/', "\\");
-            if !trusted(&image, launcher) {
-                return Err("Unverified Amazon Music launcher override".into());
-            }
-            PathBuf::from(image)
-        };
+    let automatic =
+        launcher.is_empty() || launcher.eq_ignore_ascii_case(&format!("{FAMILY}!{APP_ID}"));
+    let (path, store) = if automatic {
+        (
+            installed().ok_or("Amazon Music Store installation could not be verified")?,
+            true,
+        )
+    } else {
+        let image = launcher.replace('/', "\\");
+        if !trusted(&image, launcher) {
+            return Err("Unverified Amazon Music launcher override".into());
+        }
+        let store = image.split('\\').any(package_name);
+        (PathBuf::from(image), store)
+    };
+    let argument = format!("--remote-debugging-port={port}");
     drop(reservation);
-    Command::new(&path)
-        .arg(format!("--remote-debugging-port={port}"))
+    let direct = Command::new(&path)
+        .arg(&argument)
         .current_dir(path.parent().ok_or("Invalid Amazon Music installation")?)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .creation_flags(CREATE_NO_WINDOW)
         .spawn()
-        .map(|_| ())
-        .map_err(|_| "Amazon Music launch failed".into())
+        .map(|_| ());
+    // Some Store installs reject CreateProcess, while others ignore activation
+    // arguments. Only retry a failed spawn, never an already running process.
+    launch_result(direct, store, || activate_store(&argument))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_a_failed_store_spawn_uses_activation() {
+        let denied = || Err(std::io::Error::from_raw_os_error(5));
+        launch_result(Ok(()), true, || panic!("duplicate launch")).unwrap();
+        assert!(launch_result(denied(), false, || panic!("desktop override")).is_err());
+        launch_result(denied(), true, || Ok(())).unwrap();
+        let error = launch_result(denied(), true, || {
+            Err(windows::core::Error::from_hresult(
+                windows::Win32::Foundation::E_ACCESSDENIED,
+            ))
+        })
+        .unwrap_err();
+        assert!(error.contains("0x80070005"));
+    }
     #[test]
     fn exact_package_and_directory() {
         let full = "AmazonMobileLLC.AmazonMusic_9.5.2.0_x86__kc6t79cpj4tp0";
