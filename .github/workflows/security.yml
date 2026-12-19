@@ -28,17 +28,17 @@ jobs:
           python-version: "3.12.10"
           cache: pip
           cache-dependency-path: |
-            Windows/requirements.txt
-            Windows/requirements-dev.txt
-            Windows/requirements-build.txt
+            legacy/v5/Windows/requirements.txt
+            legacy/v5/Windows/requirements-dev.txt
+            legacy/v5/Windows/requirements-build.txt
       - name: Install audit tools
         run: python -m pip install pip-audit==2.10.1 ruff==0.15.21
       - name: Audit runtime dependencies
-        run: python -m pip_audit -r Windows/requirements.txt --strict
+        run: python -m pip_audit -r legacy/v5/Windows/requirements.txt --strict
       - name: Audit build dependencies
-        run: python -m pip_audit -r Windows/requirements-build.txt --strict
+        run: python -m pip_audit -r legacy/v5/Windows/requirements-build.txt --strict
       - name: Ruff safety checks
-        run: python -m ruff check Windows --select E9,F63,F7,F82
+        run: python -m ruff check legacy/v5/Windows --select E9,F63,F7,F82
 
   codeql:
     permissions:

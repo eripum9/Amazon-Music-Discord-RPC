@@ -58,7 +58,7 @@ class DownloadedDMG:
 
 def _network_event(operation, status, detail=""):
     try:
-        from Windows.network_audit import record_network_event
+        from legacy.v5.Windows.network_audit import record_network_event
 
         record_network_event("github", operation, status, detail, config.CONFIG_DIR)
     except Exception:

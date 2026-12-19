@@ -43,4 +43,4 @@ Private session clears Discord presence and can stop scrobbling while it is enab
 
 ## Uninstall
 
-The installer removes installed files, startup entries, logs, config data, and Amazon Music metadata launcher shortcuts during uninstall. If you ran from source, delete the project folder, the `Windows/config.json` source config if present, and `%APPDATA%\AmazonMusicRPC` manually.
+The native Windows v6 uninstaller removes the program and startup entry, but leaves the profile and protected credentials under `%APPDATA%\dev.eripum9.amazonmusicrpc.v6`. Migrating from v5 also keeps the old v5 profile and Amazify plugin. The separate v5 uninstaller removes its own settings, logs, credentials and metadata shortcuts. If you ran Python v5 from source, check `legacy/v5/Windows/config.json` and `%APPDATA%\AmazonMusicRPC` for remaining data.

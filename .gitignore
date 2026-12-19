@@ -1,9 +1,10 @@
 build/
 dist/
 installer_output/
-Windows/build/
-Windows/dist/
-Windows/installer_output/
+target/
+node_modules/
+**/gen/schemas/
+*.tsbuildinfo
 TestBuild/
 .DS_Store
 

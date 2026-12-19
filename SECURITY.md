@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Only the latest public release is supported for security fixes. If you are running an older version, update before reporting a bug unless the issue also reproduces on the latest release.
+Python v5 is the current stable release; v6.0.0-dev.8 is a development preview and is not an official release. Security fixes for the stable channel target the latest public v5 release. If you are running an older stable version, update before reporting a bug unless the issue also reproduces on the latest release.
 
 ## Reporting a Vulnerability
 
@@ -148,6 +148,6 @@ ad-hoc DMG as a public release.
 
 ## Uninstall
 
-The installer removes installed files, startup entries, logs, config data, and Amazon Music metadata launcher shortcuts during uninstall. If you ran from source, delete the project folder, the `Windows/config.json` source config if present, and `%APPDATA%\AmazonMusicRPC` manually.
+The installer removes installed files, startup entries, logs, config data, and Amazon Music metadata launcher shortcuts during uninstall. If you ran Python v5 from source, delete the project folder, `legacy/v5/Windows/config.json` if present, and `%APPDATA%\AmazonMusicRPC` manually.
 
 The repository threat model and trust boundaries are maintained in [docs/threat-model.md](docs/threat-model.md).

@@ -9,13 +9,14 @@ Complete these before the first native Windows release. Keep the Python v5 check
 - [x] Port playback and Discord regression cases for seeks, pauses, repeats, stale metadata, activity clearing and republishing after disconnect.
 - [x] Exercise privacy cancellation, metadata fallback, credential migration, interrupted profile swaps and rejected updates using isolated profiles and synthetic data.
 - [x] Add Windows CI for Rust formatting, locked workspace tests, Clippy and the separate Python-to-Rust credential test. The required `windows-tests` gate depends on both suites.
-- [ ] Confirm both suites passed on the actual release commit. Record the [manual Rust checks](../V6/README.md#rust-test-coverage) separately.
-- [ ] Verify a complete installer rollback in a disposable Windows account, including shortcuts, startup, credentials and the Amazify plugin.
+- [ ] Confirm both suites passed on the actual release commit. Record the [manual Rust checks](native-windows.md#rust-test-coverage) separately.
+- [x] Verify failed credential import and interrupted shortcut handoff preserve v5 until retry succeeds. Tested with the v5.1.0 and dev.8 installers in clean Windows Sandbox using synthetic credentials.
+- [x] Verify dev.6 to dev.8 upgrade, reinstall with Settings open and uninstall preserve v6 settings and both synthetic scrobbling credentials. Tested without the VC++ redistributable.
 
 ## Create The Draft
 
 - Merge the intended release commit into `master`.
-- Confirm `V6/desktop/Cargo.toml` contains the intended numeric release version, the lockfile is current, and the bundled Amazify plugin version is correct.
+- Confirm `crates/desktop/Cargo.toml` contains the intended numeric release version, the root lockfile is current, and Amazify's RPC bridge picks up the desktop version on startup.
 - Open **Actions > Build Draft Release > Run workflow** on `master`.
 - Enter the version without the `v` prefix and a one-sentence summary.
 - Wait for every workflow step to pass.
@@ -23,8 +24,8 @@ Complete these before the first native Windows release. Keep the Python v5 check
 
 ## Required Artifacts
 
-- `V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe`
-- `V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe.sha256`
+- `target/release/bundle/nsis/AmazonMusicRPC_Setup.exe`
+- `target/release/bundle/nsis/AmazonMusicRPC_Setup.exe.sha256`
 - Release notes with a clear changelog
 - Compatibility note for enhanced metadata and fallback mode
 - Platform-status note that macOS remains an active beta and no macOS artifact is included

@@ -1403,7 +1403,7 @@ class MacApplicationUI(QObject):
         if not choice:
             return None
 
-        from Windows.album_art import search_tracks
+        from legacy.v5.Windows.album_art import search_tracks
 
         if choice == "title":
             picked = show_input_picker(
@@ -1493,7 +1493,7 @@ class MacApplicationUI(QObject):
 
     def lastfm_auth(self, callback=None):
         def task():
-            from Windows.lastfm import get_auth_url
+            from legacy.v5.Windows.lastfm import get_auth_url
 
             settings = config.load_config()
             url, generator = get_auth_url(
@@ -1518,7 +1518,7 @@ class MacApplicationUI(QObject):
             return None
 
         def task():
-            from Windows.lastfm import complete_auth
+            from legacy.v5.Windows.lastfm import complete_auth
 
             session_key, username = complete_auth(self._lastfm_generator, self._lastfm_auth_url)
             self._lastfm_generator = None

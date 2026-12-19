@@ -58,6 +58,8 @@ def flatten_files(data):
 
 def runtime_platform(path):
     parts = PurePosixPath(path).parts
+    if parts[:3] == ("legacy", "v5", "Windows"):
+        parts = parts[2:]
     if len(parts) < 2 or parts[0] not in {"Windows", "MacOS", "Shared"}:
         return None
     if "tests" in (part.lower() for part in parts[1:-1]):
@@ -71,6 +73,8 @@ def is_runtime(path):
 
 
 def dependency_file(path):
+    if path in {"Cargo.toml", "Cargo.lock"} or re.fullmatch(r"crates/[a-z0-9_-]+/Cargo\.toml", path):
+        return True
     name = PurePosixPath(path).name
     return bool(re.fullmatch(r"requirements[^/]*\.(?:txt|lock)", name, re.I)) and not path.startswith(".github/workflows/")
 
@@ -129,8 +133,14 @@ def validate(event, files):
     changed_tests = {f["filename"] for f in files if f["status"] in {"added", "modified"}}
     for platform in sorted(runtime):
         allowed = {"Shared"} if platform == "Shared" else {platform, "Shared"}
-        if not any(len(parts := PurePosixPath(path).parts) >= 3 and parts[0] in allowed and parts[1].lower() == "tests" and re.search(r"(?:^test_.*\.py$|_test\.py$|(?:\.test|\.spec)\.[cm]?[jt]sx?$)", parts[-1], re.I) for path in changed_tests):
-            errors.append(f"{platform} runtime changes require an added or modified corresponding test in {' or '.join(sorted(allowed))}/tests.")
+        def corresponding_test(path):
+            parts = PurePosixPath(path).parts
+            if parts[:3] == ("legacy", "v5", "Windows"):
+                parts = parts[2:]
+            return len(parts) >= 3 and parts[0] in allowed and parts[1].lower() == "tests" and re.search(r"(?:^test_.*\.py$|_test\.py$|(?:\.test|\.spec)\.[cm]?[jt]sx?$)", parts[-1], re.I)
+        if not any(corresponding_test(path) for path in changed_tests):
+            locations = "Shared/tests" if platform == "Shared" else f"{'legacy/v5/Windows' if platform == 'Windows' else platform}/tests or Shared/tests"
+            errors.append(f"{platform} runtime changes require an added or modified corresponding test in {locations}.")
     return errors
 
 

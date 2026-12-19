@@ -6,7 +6,7 @@ Amazon Music RPC targets platforms with an official Amazon Music desktop surface
 
 | Platform | Status | Branch | Notes |
 | --- | --- | --- | --- |
-| Windows | Stable | `master` | Main supported release target and source of the published installer. |
+| Windows | Stable v5; v6 preview | `master` | Python v5 is the published stable release; native Rust v6.0.0-dev.8 is not officially released. |
 | macOS | Active beta | `master` | Uses Amazon's official macOS app, validated DevTools metadata, and a read-only Now Playing fallback. Covered by macOS CI, but not yet a published stable or notarized release. |
 
 The macOS beta implements the menu-bar UI, Discord/scrobbler runtime paths, privacy controls, diagnostics, Keychain-backed secrets, optional login item, `.app`, and drag-install DMG. Its automated tests do not replace live service testing: Discord was not installed on the first development Mac, and live Discord, Last.fm, and ListenBrainz behavior remains a manual beta gate.
@@ -15,7 +15,7 @@ Initial work was performed on Intel macOS 15.7.7. The bundle declares macOS 12.0
 
 ## Shared Product Behavior
 
-Windows and macOS intentionally share track normalization, privacy matching, game-mode process matching, remembered corrections, custom-art matching, and scrobble eligibility through `Shared/playback.py`. Fundamental user-visible behavior must be implemented and tested for both platforms; only native metadata, OS integration, and packaging should diverge by default.
+Python v5 Windows and macOS share track normalization, privacy matching, game-mode process matching, remembered corrections, custom-art matching, and scrobble eligibility through `Shared/playback.py`. The native v6 preview implements those rules in `crates/core/`. Fundamental user-visible behavior must be implemented and tested for both platforms; only native metadata, OS integration, and packaging should diverge by default.
 
 ## Out Of Scope
 

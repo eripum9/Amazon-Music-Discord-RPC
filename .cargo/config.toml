@@ -1,0 +1,3 @@
+[target.x86_64-pc-windows-msvc]
+# Setup runs the migration helper even on systems without the VC++ redistributable.
+rustflags = ["-C", "target-feature=+crt-static"]

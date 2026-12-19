@@ -5,7 +5,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 MACOS_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 PROJECT_DIR="$(cd -- "${MACOS_DIR}/.." && pwd)"
-SOURCE_ICON="${1:-${PROJECT_DIR}/Windows/icon.png}"
+SOURCE_ICON="${1:-${PROJECT_DIR}/legacy/v5/Windows/icon.png}"
 OUTPUT_ICON="${2:-${MACOS_DIR}/build/assets/AmazonMusicRPC.icns}"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then

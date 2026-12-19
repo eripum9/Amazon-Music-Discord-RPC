@@ -1,5 +1,0 @@
-target/
-node_modules/
-dist/
-**/gen/schemas/
-*.tsbuildinfo

@@ -67,15 +67,12 @@ jobs:
           if ($head -ne $remote) {
             throw "Selected commit $head is not current master $remote."
           }
-          Push-Location V6
-          try {
-            $metadata = cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json
-            if ($LASTEXITCODE -ne 0) { throw 'Could not load locked Cargo metadata.' }
-            $desktop = @($metadata.packages | Where-Object name -eq 'amazon-music-rpc-v6')
-            if ($desktop.Count -ne 1 -or $desktop[0].version -cne $version) {
-              throw "Input version $version must match V6/desktop/Cargo.toml. Do not publish a development build."
-            }
-          } finally { Pop-Location }
+          $metadata = cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not load locked Cargo metadata.' }
+          $desktop = @($metadata.packages | Where-Object name -eq 'amazon-music-rpc-v6')
+          if ($desktop.Count -ne 1 -or $desktop[0].version -cne $version) {
+            throw "Input version $version must match crates/desktop/Cargo.toml. Do not publish a development build."
+          }
           "sha=$head" >> $env:GITHUB_OUTPUT
           "tag=v$version" >> $env:GITHUB_OUTPUT
 
@@ -86,7 +83,6 @@ jobs:
           .github/scripts/test-release-target-offline.ps1
 
       - name: Rust workspace tests and lint
-        working-directory: V6
         run: |
           cargo fmt --all -- --check
           if ($LASTEXITCODE -ne 0) { throw 'Rust formatting failed.' }
@@ -95,7 +91,6 @@ jobs:
           cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Audit locked dependencies and generate CycloneDX SBOM
-        working-directory: V6
         run: |
           cargo install --locked --version 0.23.0 cargo-audit
           if ($LASTEXITCODE -ne 0) { throw 'Could not install cargo-audit.' }
@@ -108,7 +103,7 @@ jobs:
           git diff --exit-code -- Cargo.lock
           if ($LASTEXITCODE -ne 0) { throw 'Dependency lock changed.' }
           New-Item -ItemType Directory -Force -Path target/release_evidence | Out-Null
-          Copy-Item -LiteralPath desktop/amazon-music-rpc-v6.cdx.json -Destination target/release_evidence/sbom.cdx.json
+          Copy-Item -LiteralPath crates/desktop/amazon-music-rpc-v6.cdx.json -Destination target/release_evidence/sbom.cdx.json
 
       - name: Install NSIS 3.13
         run: |
@@ -122,17 +117,17 @@ jobs:
           "$nsis" >> $env:GITHUB_PATH
 
       - name: Build native executable, installer and checksum
-        run: V6/tools/build-native.ps1
+        run: tools/build-native.ps1
 
       - name: Check packaged UI, version and checksum
-        run: V6/tools/test-native-bundle.ps1 -Version $env:INPUT_VERSION.Trim()
+        run: tools/test-native-bundle.ps1 -Version $env:INPUT_VERSION.Trim()
 
       - name: Silent installer migration, upgrade and uninstaller smoke test
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
-          $installer = (Resolve-Path 'V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe').Path
-          V6/tools/test-native-installer.ps1 -Installer $installer -Version $env:INPUT_VERSION.Trim()
+          $installer = (Resolve-Path 'target/release/bundle/nsis/AmazonMusicRPC_Setup.exe').Path
+          tools/test-native-installer.ps1 -Installer $installer -Version $env:INPUT_VERSION.Trim()
 
       - name: Microsoft Defender scan
         id: defender
@@ -143,7 +138,7 @@ jobs:
             'result=unavailable' >> $env:GITHUB_OUTPUT
             exit 0
           }
-          Start-MpScan -ScanType CustomScan -ScanPath (Resolve-Path 'V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe').Path
+          Start-MpScan -ScanType CustomScan -ScanPath (Resolve-Path 'target/release/bundle/nsis/AmazonMusicRPC_Setup.exe').Path
           $threats = @(Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object { $_.Resources -match 'AmazonMusicRPC_Setup.exe' })
           if ($threats.Count -gt 0) {
             throw 'Microsoft Defender reported the installer as a threat.'
@@ -157,20 +152,19 @@ jobs:
           DEFENDER_RESULT: ${{ steps.defender.outputs.result }}
           RUNNER_LABEL: ${{ runner.name }}
         run: |
-          Push-Location V6
-          try { $compiler = (rustc --version) } finally { Pop-Location }
-          $hash = (Get-FileHash V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $compiler = (rustc --version)
+          $hash = (Get-FileHash target/release/bundle/nsis/AmazonMusicRPC_Setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           $manifest = [ordered]@{
             version = $env:INPUT_VERSION.Trim()
             commit = $env:SOURCE_SHA
             runner = $env:RUNNER_LABEL
             rust = $compiler
             nsis = (makensis.exe /VERSION)
-            cargo_lock_sha256 = (Get-FileHash V6/Cargo.lock -Algorithm SHA256).Hash.ToLowerInvariant()
+            cargo_lock_sha256 = (Get-FileHash Cargo.lock -Algorithm SHA256).Hash.ToLowerInvariant()
             installer_sha256 = $hash
             defender = $env:DEFENDER_RESULT
           }
-          $manifest | ConvertTo-Json | Set-Content V6/target/release_evidence/build-manifest.json -Encoding utf8NoBOM
+          $manifest | ConvertTo-Json | Set-Content target/release_evidence/build-manifest.json -Encoding utf8NoBOM
           @"
           # Release Security Evidence
 
@@ -179,17 +173,17 @@ jobs:
           - Artifact trust: SHA256 checksum and GitHub build provenance attestation
           - Microsoft Defender: $($env:DEFENDER_RESULT)
           - Rust workspace tests, Clippy, cargo audit, native UI and installer smoke tests passed in this workflow.
-          "@ | Set-Content V6/target/release_evidence/security-report.md -Encoding utf8NoBOM
+          "@ | Set-Content target/release_evidence/security-report.md -Encoding utf8NoBOM
 
       - name: Attest installer
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
-          subject-path: V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe
+          subject-path: target/release/bundle/nsis/AmazonMusicRPC_Setup.exe
 
       - name: Attest checksum
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
-          subject-path: V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe.sha256
+          subject-path: target/release/bundle/nsis/AmazonMusicRPC_Setup.exe.sha256
 
       - name: Recheck master
         shell: pwsh
@@ -215,13 +209,13 @@ jobs:
             throw 'Could not generate GitHub release notes.'
           }
           $generated = $generatedLines -join [Environment]::NewLine
-          & .github/scripts/new-release-notes.ps1 -Version $env:INPUT_VERSION.Trim() -Summary $env:INPUT_SUMMARY -GeneratedNotes $generated -OutputPath V6/target/release_evidence/release-notes.md
+          & .github/scripts/new-release-notes.ps1 -Version $env:INPUT_VERSION.Trim() -Summary $env:INPUT_SUMMARY -GeneratedNotes $generated -OutputPath target/release_evidence/release-notes.md
 
       - name: Upload workflow evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: release-evidence-${{ steps.source.outputs.tag }}
-          path: V6/target/release_evidence
+          path: target/release_evidence
           if-no-files-found: error
           retention-days: 90
 
@@ -247,11 +241,11 @@ jobs:
           & .github/scripts/test-release-target.ps1 -Repository $env:REPOSITORY -Tag $tag -BuiltSha $env:SOURCE_SHA -DraftTarget $(if ($existing) { $existing.target_commitish } else { '' })
           $prereleaseArgument = "--prerelease=$env:INPUT_PRERELEASE"
           if ($existing) {
-            gh release edit $tag --repo $env:REPOSITORY --draft --title "Amazon Music RPC — $tag" --notes-file V6/target/release_evidence/release-notes.md $prereleaseArgument
+            gh release edit $tag --repo $env:REPOSITORY --draft --title "Amazon Music RPC — $tag" --notes-file target/release_evidence/release-notes.md $prereleaseArgument
             if ($LASTEXITCODE -ne 0) { throw 'Could not edit draft release.' }
-            gh release upload $tag --repo $env:REPOSITORY V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe.sha256 --clobber
+            gh release upload $tag --repo $env:REPOSITORY target/release/bundle/nsis/AmazonMusicRPC_Setup.exe target/release/bundle/nsis/AmazonMusicRPC_Setup.exe.sha256 --clobber
             if ($LASTEXITCODE -ne 0) { throw 'Could not upload draft assets.' }
           } else {
-            gh release create $tag --repo $env:REPOSITORY --target $env:SOURCE_SHA --draft --title "Amazon Music RPC — $tag" --notes-file V6/target/release_evidence/release-notes.md $prereleaseArgument V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe.sha256
+            gh release create $tag --repo $env:REPOSITORY --target $env:SOURCE_SHA --draft --title "Amazon Music RPC — $tag" --notes-file target/release_evidence/release-notes.md $prereleaseArgument target/release/bundle/nsis/AmazonMusicRPC_Setup.exe target/release/bundle/nsis/AmazonMusicRPC_Setup.exe.sha256
             if ($LASTEXITCODE -ne 0) { throw 'Could not create draft release.' }
           }

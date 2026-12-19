@@ -1,23 +1,24 @@
+<div align="center">
+
+<img src="assets/echo.svg" width="96" height="96" alt="Amazon Music RPC Echo logo">
+
 # Amazon Music RPC
 
-Spotify-style Discord Rich Presence for Amazon Music on Windows and macOS.
+### Spotify-style Discord Rich Presence for Amazon Music on Windows and macOS.
 
-Show your Amazon Music songs, album art, pause state, and live timer on Discord.
+Show your current song, artist, album art, pause state and live timer on Discord.
 
-![Windows stable](https://img.shields.io/badge/Windows-stable-blue)
-![macOS beta](https://img.shields.io/badge/macOS-beta-orange)
-![Python](https://img.shields.io/badge/python-3.11%2B-yellow)
+![Windows v5 stable](https://img.shields.io/badge/Windows_v5-stable-blue) ![Rust v6 development](https://img.shields.io/badge/Rust_v6-development-1cd3da) ![macOS beta](https://img.shields.io/badge/macOS-beta-orange)
 
-[Windows v6 native preview](V6/README.md) · [<img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" alt="Made with Slint" height="32">](https://slint.dev/)
+[Download for Windows](https://github.com/eripum9/Amazon-Music-Discord-RPC/releases/latest) · [Native v6 guide](docs/native-windows.md) · [macOS beta guide](docs/macos-beta.md) · [View demo](https://eripum9.github.io/Amazon-Music-Discord-RPC/#demo)
 
-[Download stable Windows release](https://github.com/eripum9/Amazon-Music-Discord-RPC/releases/latest) · [macOS beta guide](docs/macos-beta.md) · [View Demo](https://eripum9.github.io/Amazon-Music-Discord-RPC/#demo) · [Troubleshooting](https://eripum9.github.io/Amazon-Music-Discord-RPC/wiki/troubleshooting/) · [Privacy & Security](https://eripum9.github.io/Amazon-Music-Discord-RPC/wiki/privacy/)
+</div>
 
-- ✅ Shows current song, artist, album art, and timer on Discord
-- ✅ Lets you display the artist, album, track, or app name after Discord's “Listening to” label
-- ✅ Stable on Amazon Music for Windows; active beta for the official Amazon Music macOS app
-- ✅ Includes Last.fm and ListenBrainz scrobbling
-- ✅ Privacy mode and keyword filters
-- ✅ No Python needed for the stable Windows installer
+> [!IMPORTANT]
+> Amazon Music RPC is an unofficial community project, not affiliated with Amazon or Discord.
+> The latest stable Windows installer is v5. This branch contains the native Rust v6 development build.
+
+[Troubleshooting](https://eripum9.github.io/Amazon-Music-Discord-RPC/wiki/troubleshooting/) · [Privacy & Security](https://eripum9.github.io/Amazon-Music-Discord-RPC/wiki/privacy/) · [Python v5 source](legacy/v5/README.md)
 
 ## Preview
 
@@ -43,7 +44,7 @@ Show your Amazon Music songs, album art, pause state, and live timer on Discord.
 - **Report issue shortcut** — opens the GitHub issue page from Settings or Diagnostics
 - **Auto-updater** — checks for updates on startup and via the Settings window
 - **System tray app** — runs quietly in the background
-- **Modern settings UI** — WebView2 on Windows and a native PySide menu-bar/settings experience on macOS
+- **Settings**: native Slint windows in v6, WebView2 in Windows v5 and a PySide menu bar and settings on macOS
 - **Start at login** — optional Windows startup entry or per-user macOS LaunchAgent
 - **Custom Discord Application ID** — use your own if you want custom assets
 - **Network controls** — independently control automatic update checks, Deezer lookup, and iTunes artwork fallback
@@ -79,7 +80,9 @@ Notification enrichment is off by default. If enabled, Windows may ask for notif
 
 Private session mode clears Discord presence and can stop scrobbling while it is enabled. Keyword privacy rules can also block specific tracks from being shared.
 
-Settings are stored in `%APPDATA%\AmazonMusicRPC\config.json` for installed builds, or the `Windows/` directory when running from source. Last.fm and ListenBrainz tokens are stored in Windows Credential Manager. If Credential Manager is unavailable, the app keeps a DPAPI-protected fallback file and verifies it before removing any previous copy. Diagnostics and log views redact known token values, and Settings includes a clear-token action.
+**Windows v6** keeps settings and user-protected DPAPI credentials in `%APPDATA%\dev.eripum9.amazonmusicrpc.v6`. Setup can copy v5 settings and scrobbling accounts. See the [migration guide](docs/native-windows.md) before upgrading.
+
+**Windows v5** uses `%APPDATA%\AmazonMusicRPC\config.json` when installed and the `legacy/v5/Windows/` directory when run from source. Last.fm and ListenBrainz credentials use Windows Credential Manager with a verified DPAPI fallback. Diagnostics redact known tokens, and Settings lets you clear them.
 
 The macOS beta stores non-secret settings and redacted diagnostics under `~/Library/Application Support/AmazonMusicRPC/`. Last.fm and ListenBrainz secrets are generic-password items in the login Keychain under service `io.github.eripum9.amazon-music-rpc`; they are not written to `config.json`. An optional start-at-login setting writes `~/Library/LaunchAgents/io.github.eripum9.amazon-music-rpc.plist`.
 
@@ -113,7 +116,7 @@ To run without enhanced metadata:
 
 ### Uninstall
 
-The installer removes the app startup entry, installed files, app config directory, logs, and Amazon Music metadata launcher shortcuts during uninstall. If you ran from source, delete the project folder, the `Windows/config.json` source config if present, and `%APPDATA%\AmazonMusicRPC` manually.
+The v6 uninstaller removes the program and startup entry but keeps your profile. When upgrading, let v6 setup remove the verified v5 program after migration. Do not run the old v5 uninstaller first: it removes the v5 settings, logs, saved accounts and Amazify integration.
 
 For the macOS beta, quit the menu-bar app, remove `Amazon Music RPC.app` from Applications, and remove `~/Library/Application Support/AmazonMusicRPC` if you also want to delete settings and logs. Remove `~/Library/LaunchAgents/io.github.eripum9.amazon-music-rpc.plist` if start at login was enabled. Scrobbler credentials can be removed from Keychain Access by deleting generic-password items for service `io.github.eripum9.amazon-music-rpc`.
 
@@ -125,9 +128,9 @@ For implementation boundaries and maintainability details, see [docs/architectur
 
 ### Windows installer (recommended stable release)
 
-Download `AmazonMusicRPC_Setup.exe` from [Releases](../../releases), run it, and you're done. The installer:
+Download `AmazonMusicRPC_Setup.exe` and its checksum from [Releases](https://github.com/eripum9/Amazon-Music-Discord-RPC/releases/latest). Verify the installer before running it. The installer:
 
-- Installs to `Program Files`
+- Installs for your Windows account
 - Optionally creates a desktop shortcut
 - Optionally adds a startup entry
 - Shows up in **Settings > Apps** for clean uninstall
@@ -152,12 +155,13 @@ The macOS build tooling produces `Amazon-Music-RPC.dmg` with `Amazon Music RPC.a
 
 ### Windows from source
 
-```bash
-git clone https://github.com/eripum9/Amazon-Music-Discord-RPC.git
-cd Amazon-Music-Discord-RPC
-pip install -r Windows/requirements.txt
-python Windows/main.py
+From the repository root, use the [native Windows setup guide](docs/native-windows.md) to install the Rust and MSVC prerequisites. To preview Settings without starting the live RPC:
+
+```powershell
+cargo run --release --locked -p amazon-music-rpc-v6 -- --preview --settings
 ```
+
+For the stable Python implementation, see [v5 source and build instructions](legacy/v5/README.md). Neither Rust nor Node.js is required for v5.
 
 ### macOS beta from source
 
@@ -190,40 +194,18 @@ No Python installation is needed when using the stable Windows installer.
 
 ## Building
 
-Windows app source, dependencies, icons, and packaging files live in `Windows/`. The active macOS beta lives in `MacOS/`; platform-neutral playback rules live in `Shared/` and must remain behaviorally identical across both builds.
+### Windows native v6
 
-The commands below create local development builds. They are not official release artifacts. Official releases must use the manual GitHub Actions workflow described in [docs/release-process.md](docs/release-process.md).
+The root Cargo workspace contains the Windows desktop app and shared Rust libraries in `crates/`. Run these commands from the repository root. Packaging requires NSIS.
 
-### Build the executable
-
-```bash
-pip install -r Windows/requirements-build.txt
-pyinstaller Windows/AmazonMusicRPC.spec --noconfirm --workpath Windows/build --distpath Windows/dist
+```powershell
+cargo test --locked --workspace
+.\tools\build-native.ps1
 ```
 
-The output goes to `Windows/dist/AmazonMusicRPC.exe`.
+The installer and checksum are in `target/release/bundle/nsis/`. Local builds are for development. Official builds use the [manual release workflow](docs/release-process.md).
 
-### Build the installer
-
-Requires [Inno Setup 6](https://jrsoftware.org/isdl.php).
-
-```bash
-"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" Windows\installer.iss
-```
-
-Or if installed via winget:
-
-```bash
-"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" Windows\installer.iss
-```
-
-Output: `Windows/installer_output/AmazonMusicRPC_Setup.exe`
-
-You can also run the Windows build script:
-
-```bat
-Windows\build.bat
-```
+The [Python v5 build](legacy/v5/README.md) lives in `legacy/v5/Windows/`. It and the macOS beta still use the Python modules in `Shared/`.
 
 ### Build the macOS beta app and DMG
 
@@ -241,7 +223,7 @@ Outputs are `MacOS/dist/Amazon Music RPC.app`, `MacOS/dist/Amazon-Music-RPC.dmg`
 
 ## Configuration
 
-Settings are stored in `%APPDATA%\AmazonMusicRPC\config.json` (or the `Windows/` directory when running from source).
+Windows v6 saves public settings in `%APPDATA%\dev.eripum9.amazonmusicrpc.v6\config-v6.json`. The [Python v5 profile](legacy/v5/README.md) is separate.
 
 On macOS, non-secret settings are stored in `~/Library/Application Support/AmazonMusicRPC/config.json`, while scrobbler secrets use the login Keychain service described above.
 
@@ -260,6 +242,8 @@ Under **Startup & Presence**, the **Discord status display** setting controls wh
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and testing instructions. For privately reporting security vulnerabilities, see [SECURITY.md](SECURITY.md). Windows is the stable platform; macOS is currently beta.
 
 ## Credits
+
+[<img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" alt="Made with Slint" height="32">](https://slint.dev/)
 
 - [pypresence](https://github.com/qwertyquerty/pypresence) — Discord RPC library
 - [winsdk](https://pypi.org/project/winsdk/) — Windows SDK bindings for SMTC and notifications

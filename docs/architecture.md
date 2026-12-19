@@ -1,10 +1,10 @@
 # Architecture
 
-Amazon Music RPC v5 keeps platform entry points small and separates native metadata, startup, and packaging from platform-neutral playback decisions. Windows remains the published stable platform; the macOS implementation is an active beta maintained alongside it on `master`.
+Amazon Music RPC has two Windows implementations: Python v5 remains the stable release and is maintained under `legacy/v5/`; native Rust v6 is the current development preview with its workspace at the repository root. The macOS implementation remains an active beta maintained on `master`.
 
 ## Windows Runtime Boundaries
 
-`Windows/main.py` starts `desktop_runtime.main()`. The desktop runtime composes these boundaries:
+`legacy/v5/Windows/main.py` starts `desktop_runtime.main()`. The v5 desktop runtime composes these boundaries:
 
 - `ApplicationState` owns synchronized config, current-track, RPC, and diagnostics snapshots.
 - `TrackSnapshot` and `DiagnosticsSnapshot` are immutable typed values passed between runtime boundaries.
@@ -14,7 +14,7 @@ Amazon Music RPC v5 keeps platform entry points small and separates native metad
 - `CommandController` maps tray and integration commands to explicit handlers.
 - `StructuredLogTee` preserves the rotating console log and emits a redacted JSONL event stream.
 
-The stateful Windows source/presence loop remains in `desktop_runtime.py`. New UI or transport behavior should enter through a controller instead of adding an independent global thread.
+The stateful v5 Windows source/presence loop remains in `legacy/v5/Windows/desktop_runtime.py`. New v5 UI or transport behavior should enter through a controller instead of adding an independent global thread. Native v6 boundaries are documented in [native-windows.md](native-windows.md).
 
 ## macOS Beta Runtime Boundaries
 
@@ -33,7 +33,7 @@ The menu bar, runtime, Settings, and Diagnostics share one Qt application. Block
 
 ## Shared Playback Behavior
 
-`Shared/playback.py` is the pure-Python behavior layer consumed by Windows and macOS. It owns track normalization, privacy keyword matching, process-name/game-mode matching, remembered corrections, custom-art matching, and scrobble eligibility. The shared threshold is at least 30 seconds played plus either half of a known duration or 240 seconds.
+`Shared/playback.py` is the pure-Python behavior layer consumed by legacy Windows v5 and macOS. It owns track normalization, privacy keyword matching, process-name/game-mode matching, remembered corrections, custom-art matching, and scrobble eligibility. The shared threshold is at least 30 seconds played plus either half of a known duration or 240 seconds. Native Windows v6 has a Rust playback core; behavior changes should preserve parity across implementations and their respective tests.
 
 Platform-native metadata and lifecycle code may differ, but user-visible rules must not drift. A fundamental behavior change must update the shared implementation or deliberately update both platform paths and their tests. A UI rewrite or runtime split that changes behavior must be carried across Windows and macOS unless the difference is intrinsically platform specific.
 
@@ -57,7 +57,7 @@ If Amazon Music is already running without a DevTools listener, the runtime repo
 
 ## Process Models
 
-On Windows, the tray and playback loop live in the main process. Settings and Diagnostics are separate WebView2 subprocesses so a UI failure does not terminate playback. The updater reuses the frozen executable in a dedicated helper mode after the main process exits. Amazify communication uses a token-authenticated loopback bridge.
+In Python v5 on Windows, the tray and playback loop live in the main process. Settings and Diagnostics are separate WebView2 subprocesses so a UI failure does not terminate playback. The updater reuses the frozen executable in a dedicated helper mode after the main process exits. Amazify communication uses a token-authenticated loopback bridge. Native v6 uses the separate process model described in [native-windows.md](native-windows.md).
 
 On macOS, the menu bar and playback runtime share one process. The beta runtime can start the validated Amazon Music executable with loopback metadata flags when Amazon Music is not running; replacing an already-running normal session requires an explicit enhanced-metadata restart. It invokes `/usr/bin/osascript` as a bounded fallback probe and never attaches to or injects into Amazon Music. A mode-`0600` Unix socket accepts only a small allowlist of same-user single-instance commands.
 

@@ -99,7 +99,7 @@ def search_page(query, page_size, page, search_fn=None):
             value = [] if offset else search_fn(query, limit=page_size)
         return list(value or [])
     try:
-        from Windows.album_art import search_tracks
+        from legacy.v5.Windows.album_art import search_tracks
     except ImportError:
         from album_art import search_tracks
     return list(search_tracks(query, limit=page_size, offset=offset) or [])
