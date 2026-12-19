@@ -29,8 +29,11 @@ permissions:
 jobs:
   build-draft:
     runs-on: windows-2025
+    timeout-minutes: 90
     env:
-      GH_TOKEN: ${{ github.token }}
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
       INPUT_VERSION: ${{ inputs.version }}
       INPUT_SUMMARY: ${{ inputs.summary }}
       INPUT_PRERELEASE: ${{ inputs.prerelease }}
@@ -49,12 +52,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: "3.12.10"
-          cache: pip
-          cache-dependency-path: Windows/requirements-release.txt
-
       - name: Validate source and version
         id: source
         shell: pwsh
@@ -70,11 +67,15 @@ jobs:
           if ($head -ne $remote) {
             throw "Selected commit $head is not current master $remote."
           }
-          $configVersion = (Select-String -Path Windows/config.py -Pattern 'APP_VERSION\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
-          $installerVersion = (Select-String -Path Windows/installer.iss -Pattern '#define\s+MyAppVersion\s+"([^"]+)"').Matches[0].Groups[1].Value
-          if ($version -ne $configVersion -or $version -ne $installerVersion) {
-            throw "Input version $version does not match config $configVersion and installer $installerVersion."
-          }
+          Push-Location V6
+          try {
+            $metadata = cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw 'Could not load locked Cargo metadata.' }
+            $desktop = @($metadata.packages | Where-Object name -eq 'amazon-music-rpc-v6')
+            if ($desktop.Count -ne 1 -or $desktop[0].version -cne $version) {
+              throw "Input version $version must match V6/desktop/Cargo.toml. Do not publish a development build."
+            }
+          } finally { Pop-Location }
           "sha=$head" >> $env:GITHUB_OUTPUT
           "tag=v$version" >> $env:GITHUB_OUTPUT
 
@@ -84,85 +85,54 @@ jobs:
           .github/scripts/test-release-notes.ps1
           .github/scripts/test-release-target-offline.ps1
 
-      - name: Install pinned dependencies
-        run: python -m pip install --require-hashes --only-binary=winsdk -r Windows/requirements-release.txt
-
-      - name: Install Inno Setup
-        shell: pwsh
+      - name: Rust workspace tests and lint
+        working-directory: V6
         run: |
-          winget install --id JRSoftware.InnoSetup --version 6.7.3 --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
-          $compilerPaths = @(
-            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
-            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-            "${env:LOCALAPPDATA}\Programs\Inno Setup 6\ISCC.exe"
-          )
-          $compiler = $compilerPaths | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
-          if (-not $compiler) {
-            throw 'Inno Setup 6.7.3 compiler was not found after installation.'
-          }
-          "INNO_COMPILER=$compiler" >> $env:GITHUB_ENV
+          cargo fmt --all -- --check
+          if ($LASTEXITCODE -ne 0) { throw 'Rust formatting failed.' }
+          cargo test --locked --workspace
+          if ($LASTEXITCODE -ne 0) { throw 'Rust workspace tests failed.' }
+          cargo clippy --locked --workspace --all-targets -- -D warnings
 
-      - name: Compile
-        run: python -m py_compile Windows/main.py Windows/desktop_runtime.py Windows/app_models.py Windows/runtime_state.py Windows/task_supervisor.py Windows/structured_logging.py Windows/window_controller.py Windows/rpc_controller.py Windows/command_controller.py Windows/amazon_devtools.py Windows/amazon_domains.py Windows/amazon_status_overlay.py Windows/amazify_compat.py Windows/media_reader.py Windows/discord_rpc.py Windows/config.py Windows/credential_store.py Windows/network_audit.py Windows/updater.py Windows/status_summary.py Windows/tray_state.py Windows/qt_tray_ui.py Windows/rpc_state.py Windows/metadata_pipeline.py Windows/launcher_diagnostics.py Windows/safe_image.py Windows/settings_config.py Windows/security_trust.py Windows/self_tests.py Windows/release_artifact.py Windows/release_smoke.py Windows/run_self_tests.py
-
-      - name: Pytest
-        run: python -m pytest Windows/tests --cov=Windows --cov-report=term-missing --cov-fail-under=45
-
-      - name: Built-in self-tests
-        run: python Windows/run_self_tests.py
-
-      - name: Ruff safety checks
-        run: python -m ruff check Windows --select E9,F63,F7,F82
-
-      - name: Typed controller checks
-        run: python -m pyright Windows/app_models.py Windows/runtime_state.py Windows/task_supervisor.py Windows/structured_logging.py Windows/window_controller.py Windows/rpc_controller.py Windows/command_controller.py Windows/main.py
-
-      - name: Dependency audit
-        run: python -m pip_audit -r Windows/requirements-release.txt --strict
-
-      - name: Build executable
-        run: python -m PyInstaller Windows/AmazonMusicRPC.spec --noconfirm --clean --workpath Windows/build --distpath Windows/dist
-
-      - name: Build installer
-        shell: pwsh
-        run: '& $env:INNO_COMPILER Windows/installer.iss'
-
-      - name: Generate checksum
-        shell: pwsh
+      - name: Audit locked dependencies and generate CycloneDX SBOM
+        working-directory: V6
         run: |
-          $installer = 'Windows/installer_output/AmazonMusicRPC_Setup.exe'
-          $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
-          Set-Content -LiteralPath "$installer.sha256" -Value "$hash  AmazonMusicRPC_Setup.exe" -Encoding ascii
+          cargo install --locked --version 0.23.0 cargo-audit
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install cargo-audit.' }
+          cargo audit --file Cargo.lock
+          if ($LASTEXITCODE -ne 0) { throw 'Rust dependency audit failed.' }
+          cargo install --locked --version 0.5.10 cargo-cyclonedx
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install cargo-cyclonedx.' }
+          cargo cyclonedx --all --format json --spec-version 1.5 --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'SBOM generation failed.' }
+          git diff --exit-code -- Cargo.lock
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency lock changed.' }
+          New-Item -ItemType Directory -Force -Path target/release_evidence | Out-Null
+          Copy-Item -LiteralPath desktop/amazon-music-rpc-v6.cdx.json -Destination target/release_evidence/sbom.cdx.json
 
-      - name: Release smoke
-        run: python Windows/release_smoke.py --installer Windows/installer_output/AmazonMusicRPC_Setup.exe --executable Windows/dist/AmazonMusicRPC.exe
-
-      - name: Packaged window smoke tests
-        shell: pwsh
+      - name: Install NSIS 3.13
         run: |
-          $exe = (Resolve-Path 'Windows/dist/AmazonMusicRPC.exe').Path
-          foreach ($argument in @('--settings', '--diagnostics')) {
-            $process = Start-Process -FilePath $exe -ArgumentList $argument -PassThru
-            Start-Sleep -Seconds 7
-            if ($process.HasExited) {
-              throw "$argument exited early with code $($process.ExitCode)."
-            }
-            Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $exe } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS'
+          if (-not (Test-Path "$nsis\makensis.exe") -or (& "$nsis\makensis.exe" /VERSION) -notmatch '^v3\.13($|[-.])') {
+            winget install --id NSIS.NSIS --version 3.13 --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+            if ($LASTEXITCODE -ne 0) { throw 'Failed to install NSIS 3.13.' }
           }
+          $version = & "$nsis\makensis.exe" /VERSION
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^v3\.13($|[-.])') { throw "Expected NSIS 3.13, got $version" }
+          "$nsis" >> $env:GITHUB_PATH
 
-      - name: Silent installer smoke test
-        shell: pwsh
+      - name: Build native executable, installer and checksum
+        run: V6/tools/build-native.ps1
+
+      - name: Check packaged UI, version and checksum
+        run: V6/tools/test-native-bundle.ps1 -Version $env:INPUT_VERSION.Trim()
+
+      - name: Silent installer migration, upgrade and uninstaller smoke test
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
-          $installDir = Join-Path $env:RUNNER_TEMP 'AmazonMusicRPC-Installed'
-          $arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$installDir`" /MERGETASKS=`"!desktopicon,!startupentry`""
-          $installer = Start-Process -FilePath 'Windows/installer_output/AmazonMusicRPC_Setup.exe' -ArgumentList $arguments -Wait -PassThru
-          if ($installer.ExitCode -ne 0 -or -not (Test-Path (Join-Path $installDir 'AmazonMusicRPC.exe'))) {
-            throw "Silent installer smoke test failed with code $($installer.ExitCode)."
-          }
-          $uninstaller = Join-Path $installDir 'unins000.exe'
-          if (Test-Path $uninstaller) {
-            Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
-          }
+          $installer = (Resolve-Path 'V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe').Path
+          V6/tools/test-native-installer.ps1 -Installer $installer -Version $env:INPUT_VERSION.Trim()
 
       - name: Microsoft Defender scan
         id: defender
@@ -173,7 +143,7 @@ jobs:
             'result=unavailable' >> $env:GITHUB_OUTPUT
             exit 0
           }
-          Start-MpScan -ScanType CustomScan -ScanPath (Resolve-Path 'Windows/installer_output/AmazonMusicRPC_Setup.exe').Path
+          Start-MpScan -ScanType CustomScan -ScanPath (Resolve-Path 'V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe').Path
           $threats = @(Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object { $_.Resources -match 'AmazonMusicRPC_Setup.exe' })
           if ($threats.Count -gt 0) {
             throw 'Microsoft Defender reported the installer as a threat.'
@@ -187,18 +157,20 @@ jobs:
           DEFENDER_RESULT: ${{ steps.defender.outputs.result }}
           RUNNER_LABEL: ${{ runner.name }}
         run: |
-          New-Item -ItemType Directory -Force -Path Windows/release_evidence | Out-Null
-          cyclonedx-py environment --output-reproducible --output-format JSON --output-file Windows/release_evidence/sbom.cdx.json
-          $hash = (Get-FileHash Windows/installer_output/AmazonMusicRPC_Setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          Push-Location V6
+          try { $compiler = (rustc --version) } finally { Pop-Location }
+          $hash = (Get-FileHash V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           $manifest = [ordered]@{
             version = $env:INPUT_VERSION.Trim()
             commit = $env:SOURCE_SHA
             runner = $env:RUNNER_LABEL
-            python = (python --version 2>&1).ToString()
+            rust = $compiler
+            nsis = (makensis.exe /VERSION)
+            cargo_lock_sha256 = (Get-FileHash V6/Cargo.lock -Algorithm SHA256).Hash.ToLowerInvariant()
             installer_sha256 = $hash
             defender = $env:DEFENDER_RESULT
           }
-          $manifest | ConvertTo-Json | Set-Content Windows/release_evidence/build-manifest.json -Encoding utf8NoBOM
+          $manifest | ConvertTo-Json | Set-Content V6/target/release_evidence/build-manifest.json -Encoding utf8NoBOM
           @"
           # Release Security Evidence
 
@@ -206,26 +178,18 @@ jobs:
           - Installer SHA256: $($hash)
           - Artifact trust: SHA256 checksum and GitHub build provenance attestation
           - Microsoft Defender: $($env:DEFENDER_RESULT)
-          - Pytest, built-in self-tests, Ruff, dependency audit, packaged windows, and installer smoke tests passed in this workflow.
-          "@ | Set-Content Windows/release_evidence/security-report.md -Encoding utf8NoBOM
+          - Rust workspace tests, Clippy, cargo audit, native UI and installer smoke tests passed in this workflow.
+          "@ | Set-Content V6/target/release_evidence/security-report.md -Encoding utf8NoBOM
 
       - name: Attest installer
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
-          subject-path: Windows/installer_output/AmazonMusicRPC_Setup.exe
+          subject-path: V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe
 
       - name: Attest checksum
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
-          subject-path: Windows/installer_output/AmazonMusicRPC_Setup.exe.sha256
-
-      - name: Upload workflow evidence
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: release-evidence-${{ steps.source.outputs.tag }}
-          path: Windows/release_evidence
-          if-no-files-found: error
-          retention-days: 90
+          subject-path: V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe.sha256
 
       - name: Recheck master
         shell: pwsh
@@ -243,6 +207,7 @@ jobs:
         shell: pwsh
         env:
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.source.outputs.tag }}
         run: |
           $generatedLines = @(gh api --method POST "repos/$env:REPOSITORY/releases/generate-notes" -f "tag_name=$env:RELEASE_TAG" -f "target_commitish=$env:SOURCE_SHA" --jq '.body')
@@ -250,12 +215,21 @@ jobs:
             throw 'Could not generate GitHub release notes.'
           }
           $generated = $generatedLines -join [Environment]::NewLine
-          & .github/scripts/new-release-notes.ps1 -Version $env:INPUT_VERSION.Trim() -Summary $env:INPUT_SUMMARY -GeneratedNotes $generated -OutputPath Windows/release_evidence/release-notes.md
+          & .github/scripts/new-release-notes.ps1 -Version $env:INPUT_VERSION.Trim() -Summary $env:INPUT_SUMMARY -GeneratedNotes $generated -OutputPath V6/target/release_evidence/release-notes.md
+
+      - name: Upload workflow evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-evidence-${{ steps.source.outputs.tag }}
+          path: V6/target/release_evidence
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Create or update draft release
         shell: pwsh
         env:
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.source.outputs.tag }}
         run: |
           $tag = $env:RELEASE_TAG
@@ -273,11 +247,11 @@ jobs:
           & .github/scripts/test-release-target.ps1 -Repository $env:REPOSITORY -Tag $tag -BuiltSha $env:SOURCE_SHA -DraftTarget $(if ($existing) { $existing.target_commitish } else { '' })
           $prereleaseArgument = "--prerelease=$env:INPUT_PRERELEASE"
           if ($existing) {
-            gh release edit $tag --repo $env:REPOSITORY --draft --title "Amazon Music RPC — $tag" --notes-file Windows/release_evidence/release-notes.md $prereleaseArgument
+            gh release edit $tag --repo $env:REPOSITORY --draft --title "Amazon Music RPC — $tag" --notes-file V6/target/release_evidence/release-notes.md $prereleaseArgument
             if ($LASTEXITCODE -ne 0) { throw 'Could not edit draft release.' }
-            gh release upload $tag --repo $env:REPOSITORY Windows/installer_output/AmazonMusicRPC_Setup.exe Windows/installer_output/AmazonMusicRPC_Setup.exe.sha256 --clobber
+            gh release upload $tag --repo $env:REPOSITORY V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe.sha256 --clobber
             if ($LASTEXITCODE -ne 0) { throw 'Could not upload draft assets.' }
           } else {
-            gh release create $tag --repo $env:REPOSITORY --target $env:SOURCE_SHA --draft --title "Amazon Music RPC — $tag" --notes-file Windows/release_evidence/release-notes.md $prereleaseArgument Windows/installer_output/AmazonMusicRPC_Setup.exe Windows/installer_output/AmazonMusicRPC_Setup.exe.sha256
+            gh release create $tag --repo $env:REPOSITORY --target $env:SOURCE_SHA --draft --title "Amazon Music RPC — $tag" --notes-file V6/target/release_evidence/release-notes.md $prereleaseArgument V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe.sha256
             if ($LASTEXITCODE -ne 0) { throw 'Could not create draft release.' }
           }

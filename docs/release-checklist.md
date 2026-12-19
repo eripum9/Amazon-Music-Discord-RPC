@@ -15,7 +15,7 @@ Complete these before the first native Windows release. Keep the Python v5 check
 ## Create The Draft
 
 - Merge the intended release commit into `master`.
-- Confirm `Windows/config.py` and `Windows/installer.iss` contain the same version.
+- Confirm `V6/desktop/Cargo.toml` contains the intended numeric release version, the lockfile is current, and the bundled Amazify plugin version is correct.
 - Open **Actions > Build Draft Release > Run workflow** on `master`.
 - Enter the version without the `v` prefix and a one-sentence summary.
 - Wait for every workflow step to pass.
@@ -23,8 +23,8 @@ Complete these before the first native Windows release. Keep the Python v5 check
 
 ## Required Artifacts
 
-- `Windows/installer_output/AmazonMusicRPC_Setup.exe`
-- `Windows/installer_output/AmazonMusicRPC_Setup.exe.sha256`
+- `V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe`
+- `V6/target/release/bundle/nsis/AmazonMusicRPC_Setup.exe.sha256`
 - Release notes with a clear changelog
 - Compatibility note for enhanced metadata and fallback mode
 - Platform-status note that macOS remains an active beta and no macOS artifact is included
@@ -36,13 +36,11 @@ Always upload `AmazonMusicRPC_Setup.exe` and its newly generated `AmazonMusicRPC
 Confirm the workflow completed all of these checks:
 
 - Version and current `master` validation
-- Hash-locked dependency installation
-- Python compilation, pytest, built-in self-tests, and Ruff safety checks
-- Coverage remained at or above the repository threshold
-- Dependency vulnerability audit
-- Clean PyInstaller and Inno Setup builds with UPX and stripping disabled
-- Packaged Settings and Diagnostics smoke tests
-- Silent installer and uninstaller smoke test
+- Rust formatting, locked workspace tests and Clippy with warnings denied
+- Dependency vulnerability audit and unchanged Cargo lockfile
+- Locked Cargo release build and NSIS packaging with matching executable, installer and checksum metadata
+- Packaged Settings, Diagnostics, picker, drawer and setup wizard smoke tests
+- Silent migration of settings and synthetic credentials, v5 program cleanup, v6 reinstall and uninstall without profile loss
 - Microsoft Defender scan, or an explicit unavailable result
 - CycloneDX SBOM, build manifest, and security report upload
 - GitHub provenance attestations for the installer and checksum

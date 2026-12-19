@@ -112,7 +112,7 @@ Function MigrationPage
   ${Else}
     ${NSD_Check} $MigrateBox
   ${EndIf}
-  ${NSD_CreateLabel} 0 119u 100% 27u "Quit v5 from the tray before copying. Setup keeps your v5 profile and asks before removing the old application."
+  ${NSD_CreateLabel} 0 119u 100% 27u "Quit v5 before copying. After migration, setup removes the v5 program and shortcuts but keeps your v5 profile, saved accounts and Amazify plugin."
   Pop $0
   nsDialogs::Show
 FunctionEnd
@@ -175,13 +175,13 @@ Function MigrateProfile
     MessageBox MB_OK|MB_ICONINFORMATION "Settings copied. No usable saved credentials were found for $1. Reconnect in Settings > Scrobbling." /SD IDOK
 FunctionEnd
 
-Function OfferRetirement
-  IfSilent done
+Function RetireMigratedV5
   IfFileExists "${V6_PROFILE}\migrated-v5" 0 done
   IfFileExists "${V6_PROFILE}\startup-v5.pending" done
+  IfFileExists "${V6_PROFILE}\retired-v5" done
   ReadRegStr $0 HKCU "${V5_KEY}" "DisplayName"
   StrCmp $0 "${PRODUCT}" 0 done
-  MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION "Remove the old Python v5 application?$\r$\n$\r$\nThis removes the old program and its shortcuts, but keeps your v5 profile, saved credentials and Amazify plugin. Choose No to keep v5 installed for rollback." IDNO done
+  DetailPrint "Checking and removing the migrated Python v5 installation..."
   retry:
     ClearErrors
     ExecWait '"$INSTDIR\${APP_EXE}" --retire-v5' $0
@@ -189,10 +189,12 @@ Function OfferRetirement
     StrCmp $0 0 done
     StrCmp $0 11 incomplete failed
   incomplete:
-    MessageBox MB_OK|MB_ICONINFORMATION "Kept v5. Check the migrated v6 profile and make sure v5 is not enabled at Windows sign-in before trying again."
+    DetailPrint "Kept v5: profile or startup transfer could not be verified."
+    MessageBox MB_OK|MB_ICONINFORMATION "Kept v5. Check the migrated v6 profile and make sure v5 is not enabled at Windows sign-in before trying again." /SD IDOK
     Goto done
   failed:
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Could not finish removing v5. Close both apps and retry, or cancel to keep the new installation. Only the original per-user v5 location is supported. Do not run the old uninstaller: it removes the Amazify plugin." IDRETRY retry
+    DetailPrint "Could not finish removing v5. Run setup again to retry."
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Could not finish removing v5. Close both apps and retry, or cancel to keep the new installation. Only the original per-user v5 location is supported. Do not run the old uninstaller: it removes the Amazify plugin." /SD IDCANCEL IDRETRY retry
   done:
 FunctionEnd
 
@@ -240,7 +242,7 @@ Section "Install" SEC_INSTALL
   ${If} $Migration == 3
     Call MigrateProfile
   ${EndIf}
-  Call OfferRetirement
+  Call RetireMigratedV5
   Delete "$SMPROGRAMS\${PREVIEW}\${PREVIEW}.lnk"
   RMDir "$SMPROGRAMS\${PREVIEW}"
   Delete "$DESKTOP\${PREVIEW}.lnk"

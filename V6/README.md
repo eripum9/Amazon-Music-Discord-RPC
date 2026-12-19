@@ -96,14 +96,16 @@ token request also contact live services and are not CI requirements.
 
 The migration carries over the actual v5 Windows sign-in entry, optional metadata
 shortcut, privacy preferences, corrections, custom covers and completed setup.
-After migration, interactive setup asks whether to remove the old v5 program.
-Choose **No** (the default) to keep it. **Yes** removes recognized v5 files,
-shortcuts and registration only for the standard per-user installation. It
-keeps your v5 profile, saved accounts and Amazify plugin. Do not run the old
+After verified migration, setup automatically removes recognized v5 program
+files, shortcuts and registration for the standard per-user installation.
+This also applies to previously migrated previews. Setup keeps your v5
+profile, saved accounts and Amazify plugin. Once cleanup succeeds, later
+updates leave a deliberately reinstalled v5 copy alone. Do not run the old
 uninstaller for this cleanup. To roll back, disable v6 startup, quit v6,
 reinstall v5 if necessary and enable v5 startup again. Do not run both clients together.
 Silent installs skip copying unless invoked with /S /MIGRATEV5; that option
-does not replace an existing v6 profile. Silent installs never remove v5.
+does not replace an existing v6 profile. The same cleanup checks apply to
+silent installations. Skipping migration on an unmigrated profile keeps v5.
 
 Settings > Backup & Support > Import settings remains public-only. It never
 imports credentials from arbitrary JSON. v6 uses per-user Windows DPAPI.

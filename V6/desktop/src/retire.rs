@@ -1,5 +1,5 @@
 // MIT License - Copyright (c) 2026 eripum9
-//! Opt-in v5 removal. Call only from the installed v6 executable after consent.
+//! One-time v5 cleanup after successful profile and startup migration.
 //! Exit codes: 10 busy, 11 migration incomplete, 12 invalid installation,
 //! 13 registry error, 14 filesystem error, 15 shortcut inspection error.
 use std::{
@@ -17,7 +17,7 @@ use windows::{
         Storage::FileSystem::{
             DELETE, FILE_DISPOSITION_INFO, FILE_FLAG_OPEN_REPARSE_POINT, FILE_NAME_NORMALIZED,
             FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FileDispositionInfo, GetFinalPathNameByHandleW,
-            SetFileInformationByHandle,
+            GetLongPathNameW, SetFileInformationByHandle,
         },
         System::Com::{
             CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
@@ -52,17 +52,27 @@ const FILE_NAMES: &[&str] = &[
     "unins000.msg",
 ];
 
-/// Consent and installer sequencing are the caller's responsibility.
+fn cleanup_pending(profile: &Path) -> Result<bool, i32> {
+    checked_ancestors(profile).map_err(|_| MIGRATION)?;
+    if exists(&profile.join("retired-v5")).map_err(|_| MIGRATION)? {
+        return Ok(false);
+    }
+    if !regular(&profile.join("migrated-v5")).map_err(|_| MIGRATION)?
+        || fs::read(profile.join("migrated-v5")).map_err(|_| MIGRATION)? != b"1"
+        || exists(&profile.join("startup-v5.pending")).map_err(|_| MIGRATION)?
+        || !regular(&profile.join("config-v6.json")).map_err(|_| MIGRATION)?
+        || amrpc_config::Store::open(profile.to_owned()).is_err()
+    {
+        return Err(MIGRATION);
+    }
+    Ok(true)
+}
+
 pub fn run() -> Result<(), i32> {
     let _guard = crate::migration::guard()?;
     let profile = crate::migration::profile().map_err(|_| MIGRATION)?;
-    checked_ancestors(&profile).map_err(|_| MIGRATION)?;
-    if !regular(&profile.join("migrated-v5")).map_err(|_| MIGRATION)?
-        || exists(&profile.join("startup-v5.pending")).map_err(|_| MIGRATION)?
-        || !regular(&profile.join("config-v6.json")).map_err(|_| MIGRATION)?
-        || amrpc_config::Store::open(profile).is_err()
-    {
-        return Err(MIGRATION);
+    if !cleanup_pending(&profile)? {
+        return Ok(());
     }
     let local = known_folder(&FOLDERID_LocalAppData)?;
     let install = local.join("Programs").join("Amazon Music RPC");
@@ -137,6 +147,8 @@ pub fn run() -> Result<(), i32> {
     remove_installation(&install, &links)?;
     drop(key);
     hkcu.delete_subkey(UNINSTALL).map_err(|_| REGISTRY)?;
+    // Future v6 updates must not remove a deliberately reinstalled v5 copy.
+    fs::File::create_new(profile.join("retired-v5")).map_err(|_| FILES)?;
     Ok(())
 }
 
@@ -191,6 +203,25 @@ fn same_path(a: &Path, b: &Path) -> bool {
             .to_string_lossy()
             .trim_end_matches('\\')
             .eq_ignore_ascii_case(b.as_os_str().to_string_lossy().trim_end_matches('\\'))
+}
+
+// Windows may expose TEMP or a user profile through a short directory alias.
+// Expand only existing parents, never aliases for the file we intend to remove.
+fn long_parent(path: &Path) -> Option<PathBuf> {
+    let parent = path.parent()?;
+    let wide: Vec<u16> = parent.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut buffer = vec![0u16; 32768];
+    let len = unsafe { GetLongPathNameW(PCWSTR(wide.as_ptr()), Some(&mut buffer)) } as usize;
+    if len == 0 || len >= buffer.len() {
+        return None;
+    }
+    Some(PathBuf::from(String::from_utf16(&buffer[..len]).ok()?).join(path.file_name()?))
+}
+
+fn matches_file(actual: &Path, expected: &Path) -> bool {
+    same_path(actual, expected)
+        || (ordinary(expected)
+            && long_parent(expected).is_some_and(|full| same_path(actual, &full)))
 }
 fn exists(path: &Path) -> io::Result<bool> {
     match fs::symlink_metadata(path) {
@@ -251,7 +282,7 @@ fn pin(path: &Path) -> io::Result<Option<fs::File>> {
         || metadata.file_attributes() & 0x400 != 0
         || !resolved
             .strip_prefix(r"\\?\")
-            .is_some_and(|p| same_path(Path::new(p), path))
+            .is_some_and(|p| matches_file(Path::new(p), path))
     {
         return Err(io::Error::other("unexpected file"));
     }
@@ -331,13 +362,35 @@ fn shortcut_matches(path: &Path, target: &Path, args: &str) -> Result<bool, i32>
             String::from_utf16(&buf[..buf.iter().position(|c| *c == 0).unwrap_or(buf.len())])
                 .map_err(|_| SHORTCUT)
         };
-        Ok(same_path(Path::new(&decode(&dest)?), target) && decode(&arguments)? == args)
+        Ok(matches_file(Path::new(&decode(&dest)?), target) && decode(&arguments)? == args)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn automatic_cleanup_requires_a_completed_migration_and_runs_once() {
+        let temp = tempfile::tempdir().unwrap();
+        let profile = temp.path().join("v6");
+        let source = temp.path().join("v5");
+        fs::create_dir(&source).unwrap();
+        fs::write(
+            source.join("config.json"),
+            br#"{"privacy_private_session":true}"#,
+        )
+        .unwrap();
+        assert_eq!(cleanup_pending(&profile), Err(MIGRATION));
+        amrpc_config::migrate_v5(&source, &profile, false, false).unwrap();
+        assert_eq!(cleanup_pending(&profile), Err(MIGRATION));
+        let store = amrpc_config::Store::open(profile.clone()).unwrap();
+        store.finish_migration().unwrap();
+        assert_eq!(cleanup_pending(&profile), Ok(true));
+        fs::write(profile.join("retired-v5"), b"").unwrap();
+        assert_eq!(cleanup_pending(&profile), Ok(false));
+        assert!(source.join("config.json").is_file());
+        assert_eq!(store.snapshot()["privacy_private_session"], true);
+    }
     #[test]
     fn registration_requires_exact_identity_and_paths() {
         let root = Path::new(r"C:\Users\test\AppData\Local\Programs\Amazon Music RPC");

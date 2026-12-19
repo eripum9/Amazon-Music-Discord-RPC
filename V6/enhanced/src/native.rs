@@ -274,7 +274,10 @@ fn manifest_exe(xml: &str) -> Option<String> {
             {
                 let attr = tag.try_get_attribute("Executable").ok()??;
                 let exe = attr
-                    .decode_and_unescape_value(reader.decoder())
+                    .decoded_and_normalized_value(
+                        quick_xml::XmlVersion::Implicit1_0,
+                        reader.decoder(),
+                    )
                     .ok()?
                     .replace('/', "\\");
                 if executable(&format!("C:\\{exe}")) {

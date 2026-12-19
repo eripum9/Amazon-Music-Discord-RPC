@@ -18,6 +18,12 @@ try {
     & "$PSScriptRoot/new-release-notes.ps1" -Version '5.0.0' -Summary $summary -GeneratedNotes $generatedNotes -OutputPath $outputPath
     $notes = Get-Content -LiteralPath $outputPath -Raw
     if (-not $notes.Contains($summary)) { throw 'Multiline literal summary was not preserved.' }
+    if ($notes.Contains('Upgrading from v5')) { throw 'Unexpected v6 guidance in v5 notes.' }
+    & "$PSScriptRoot/new-release-notes.ps1" -Version '6.0.0' -Summary $summary -GeneratedNotes $generatedNotes -OutputPath $outputPath
+    $notes = Get-Content -LiteralPath $outputPath -Raw
+    if (-not $notes.Contains('Upgrading from v5') -or -not $notes.Contains('Legacy / LTS')) {
+        throw 'Missing migration or maintenance guidance in v6 notes.'
+    }
 } finally {
     Remove-Item -LiteralPath $outputPath -Force -ErrorAction SilentlyContinue
 }

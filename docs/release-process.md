@@ -6,16 +6,16 @@ Official Windows releases are built by `.github/workflows/release-draft.yml`. Th
 
 - Local builds are development artifacts only.
 - The workflow verifies that its checkout still matches `origin/master` before and after the build.
-- Python dependencies are installed from `Windows/requirements-release.txt` with required hashes. The `.txt` filename lets Dependabot update the generated lock alongside its source pins; CI still rejects mismatches.
-- Official builds use Python 3.12.10, the final Python 3.12 release with Windows binaries, so the published WinSDK wheel is used instead of compiling WinSDK from source.
+- The native Windows build uses the pinned toolchain in `V6/rust-toolchain.toml`, locked dependencies in `V6/Cargo.lock` and NSIS 3.13. The workflow audits the lock and generates a CycloneDX SBOM for the desktop package.
+- Python v5 remains independently buildable from `Windows/` and tested in Windows CI. It is not bundled with v6.
 - GitHub Actions are pinned to full commit SHAs.
-- UPX compression and binary stripping are disabled.
+- A disposable GitHub-hosted runner checks native window startup, silent migration with synthetic credentials, removal of the migrated v5 program, v6 reinstall and uninstall.
 - Windows artifacts are currently unsigned and release notes state this clearly.
 - The installer and checksum receive GitHub build provenance attestations.
 
 ## Workflow Inputs
 
-- `version`: semantic version without the `v` prefix. It must match the app and installer source.
+- `version`: numeric major.minor.patch without the `v` prefix. It must match `V6/desktop/Cargo.toml`. Development builds cannot be published through this workflow.
 - `summary`: one sentence placed near the top of the release notes.
 - `prerelease`: whether the draft should be marked as a prerelease.
 
@@ -26,7 +26,7 @@ The draft release has exactly two public assets:
 - `AmazonMusicRPC_Setup.exe`
 - `AmazonMusicRPC_Setup.exe.sha256`
 
-The workflow also stores a private Actions artifact for 90 days containing:
+The workflow also stores an Actions artifact for 90 days containing:
 
 - CycloneDX SBOM
 - Build manifest with commit and installer hash
