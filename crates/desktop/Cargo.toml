@@ -1,6 +1,6 @@
 [package]
 name = "amazon-music-rpc-v6"
-version = "6.0.0-dev.8"
+version = "6.0.0"
 edition = "2024"
 license = "MIT"
 build = "build.rs"

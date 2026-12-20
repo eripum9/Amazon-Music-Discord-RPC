@@ -1,7 +1,7 @@
 # MIT License - Copyright (c) 2026 eripum9
 [package]
 name = "amrpc-enhanced"
-version = "6.0.0-dev.1"
+version = "6.0.0"
 edition = "2024"
 license = "MIT"
 
