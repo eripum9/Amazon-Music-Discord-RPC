@@ -8,7 +8,7 @@
 
 Show your current song, artist, album art, pause state and live timer on Discord.
 
-![Windows v6.0.0](https://img.shields.io/badge/Windows-v6.0.0-1cd3da) ![Python v5 Legacy / LTS](https://img.shields.io/badge/Python_v5-Legacy%20%2F%20LTS-blue) ![macOS beta](https://img.shields.io/badge/macOS-beta-orange)
+![Windows v6.0.1](https://img.shields.io/badge/Windows-v6.0.1-1cd3da) ![Python v5 Legacy / LTS](https://img.shields.io/badge/Python_v5-Legacy%20%2F%20LTS-blue) ![macOS beta](https://img.shields.io/badge/macOS-beta-orange)
 
 [Download for Windows](https://github.com/eripum9/Amazon-Music-Discord-RPC/releases/latest) · [Native v6 guide](docs/native-windows.md) · [macOS beta guide](docs/macos-beta.md) · [View demo](https://pumpgunstudios.com/Amazon-Music-Discord-RPC/#demo)
 
@@ -26,7 +26,7 @@ Show your current song, artist, album art, pause state and live timer on Discord
 
 ![Discord Rich Presence showing Judge Judy by Tyler, The Creator, with album art and playback progress](Images/v6-discord.png)
 
-### Windows v6.0.0
+### Windows v6.0.1
 
 | Settings | Setup wizard | Tray |
 | :---: | :---: | :---: |

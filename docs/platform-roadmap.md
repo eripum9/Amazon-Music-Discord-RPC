@@ -6,7 +6,7 @@ Windows is the published stable platform. The native Windows app uses Rust and S
 
 | Platform | Status | Branch | Notes |
 | --- | --- | --- | --- |
-| Windows | v6.0.0 primary; v5 Legacy/LTS | `master` | Native Rust/Slint v6.0.0 is the current Windows version. Python v5 remains independently buildable without Rust or Node.js. |
+| Windows | v6.0.1 primary; v5 Legacy/LTS | `master` | Native Rust/Slint v6.0.1 is the current Windows version. Python v5 remains independently buildable without Rust or Node.js. |
 | macOS | Active beta | `master` | Uses Amazon's official macOS app, validated DevTools metadata, and a read-only Now Playing fallback. Covered by macOS CI, but not yet a published stable or notarized release. |
 
 macOS is an active beta development target. The macOS beta implements the menu-bar UI, Discord/scrobbler runtime paths, privacy controls, diagnostics, Keychain-backed secrets, optional login item, `.app`, and drag-install DMG. Its automated tests do not replace live service testing: Discord was not installed on the first development Mac, and live Discord, Last.fm, and ListenBrainz behavior remains a manual beta gate.

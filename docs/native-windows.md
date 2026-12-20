@@ -1,6 +1,6 @@
-# Amazon Music RPC v6.0.0 for Windows
+# Amazon Music RPC v6.0.1 for Windows
 
-Native Rust/Slint v6.0.0 is the primary Windows version. Python v5 is Legacy/LTS and remains
+Native Rust/Slint v6.0.1 is the primary Windows version. Python v5 is Legacy/LTS and remains
 independently buildable from [legacy/v5](../legacy/v5/README.md) without Rust
 or Node.js. macOS remains an active beta with its existing implementation and
 build support unchanged. Windows installer availability and release notes are
