@@ -46,8 +46,12 @@ function (button, state, svg) {
     const leave = () => host.removeAttribute('data-hover');
     button.addEventListener('mouseenter',enter);
     button.addEventListener('mouseleave',leave);
-    if (original) original.replaceWith(host);
-    else button.prepend(host);
+    if (original) {
+      original.replaceWith(host);
+      // Signal Studio copies innerHTML, not shadow roots. Keep a light DOM
+      // fallback for that copy; the original renders only the animated SVG.
+      host.appendChild(original);
+    } else button.prepend(host);
     host.__echoRemove = () => {
       clearTimeout(host.__echoExpiry);
       button.removeEventListener('mouseenter',enter);
