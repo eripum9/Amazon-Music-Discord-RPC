@@ -1,9 +1,9 @@
-# Python v5 (Legacy)
+# Python v5 (Legacy/LTS)
 
 This directory contains the Python Windows implementation of Amazon Music RPC
 v5. It remains independently buildable from source and does not require Rust
-or Node.js. The stable Windows release is v5; native Rust v6.0.0-dev.8 is a
-development preview and is not an official release.
+or Node.js. For new features and upgrade instructions, see the
+[native Windows v6 guide](../../docs/native-windows.md).
 
 ## Run from source
 
@@ -50,7 +50,6 @@ remain at the repository root and have not been moved.
 
 ## Maintenance
 
-v5 remains stable until v6 is officially released. After that, v5 is intended
-to enter Legacy/LTS maintenance limited to security fixes, necessary dependency
+v5 is maintained as Legacy/LTS, limited to security fixes, necessary dependency
 updates, and bugs that break builds or core functionality. See the repository
 [release process](../../docs/release-process.md) and [security policy](../../SECURITY.md).

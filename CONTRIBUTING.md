@@ -25,7 +25,7 @@ Do not post Last.fm session keys, ListenBrainz tokens, Discord tokens, config fi
 
 ## Branches
 
-- `master` is the release branch. The current stable Windows release is Python v5. Native Windows v6.0.0-dev.8 is a development build, and macOS is an active beta.
+- `master` is the release branch. Native Rust/Slint v6.0.0 is the primary Windows version. Python v5 is Legacy/LTS and remains independently buildable without Rust or Node.js. macOS remains an active beta; its behavior and build support are unchanged.
 - `fix/*` branches are for focused issue fixes.
 - `beta/*` branches are for experimental work that is not ready to merge into `master`.
 - Android support is discontinued and Linux remains out of scope.
@@ -67,7 +67,7 @@ Build:
 .\Windows\build.bat
 ```
 
-## Native Windows v6 Development
+## Native Windows v6.0.0
 
 The Rust workspace is at the repository root. Use x64 Windows with the pinned Rust toolchain and required Windows build tools:
 
@@ -82,7 +82,7 @@ Packaging and additional acceptance notes are in [docs/native-windows.md](docs/n
 
 ## macOS Beta Development
 
-The macOS implementation is maintained on `master` as an active beta; do not describe it as a published stable or notarized release. Install and run it from the repository root:
+The macOS implementation remains an active beta; do not describe it as a published stable or notarized release. Its existing implementation and build support are unchanged by Windows v6. Install and run it from the repository root:
 
 ```bash
 git checkout master

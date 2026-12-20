@@ -1,12 +1,10 @@
-# Amazon Music RPC v6 Windows development preview
+# Amazon Music RPC v6.0.0 for Windows
 
-This native Rust/Slint implementation is a development preview, not an
-officially released upgrade. Version 6.0.0-dev.8 has been shared for testing;
-the stable Windows release remains Python v5. Official releases are created
-only by the manually triggered workflow from `master`. Python v5 remains
+Native Rust/Slint v6.0.0 is the primary Windows version. Python v5 is Legacy/LTS and remains
 independently buildable from [legacy/v5](../legacy/v5/README.md) without Rust
-or Node.js. The Legacy/LTS designation and limited maintenance policy begin
-only when v6 ships.
+or Node.js. macOS remains an active beta with its existing implementation and
+build support unchanged. Windows installer availability and release notes are
+listed on [GitHub Releases](https://github.com/eripum9/Amazon-Music-Discord-RPC/releases).
 
 ## Build and run
 
@@ -143,7 +141,7 @@ To test a real public download without launching the installer, run
   AMRPC_DEVTOOLS_PORT and enabled Amazify plugin state are candidate hints,
   never proof of ownership. On normal startup, v6 updates the existing RPC bridge manifest and adds an Echo icon for when the plugin is waiting or RPC is stopped. The bridge receives a read-only protocol 1 status summary on verified sessions. v6 never installs or enables Amazify, replaces its scripts, or accepts commands from the page. A v5 startup may restore the v5 plugin manifest.
 - services: asynchronous provider search and native scrobbling. No durable
-  retry queue yet. The preview does not blindly retransmit partially accepted
+  retry queue yet. The client does not blindly retransmit partially accepted
   submissions. Privacy cancels pending tasks; data already accepted by a
   provider cannot be recalled.
 - desktop: native Slint UI, tray-icon, single-instance routing, native dialogs, startup,
@@ -154,7 +152,7 @@ To test a real public download without launching the installer, run
 See [performance and validation](native-performance.md) for measurements and remaining
 acceptance work. No changes to macOS, Android or the separate Amazify project.
 
-## Known Preview Regression
+## Known issue: missing in-app status
 
 A user reported that the in-app RPC status pill was absent during Amazon Music
 playback on dev.8. This is a minor, non-blocking UI regression; the cause and

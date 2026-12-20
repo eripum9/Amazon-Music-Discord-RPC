@@ -1,6 +1,6 @@
 # Architecture
 
-Amazon Music RPC has two Windows implementations: Python v5 remains the stable release and is maintained under `legacy/v5/`; native Rust v6 is the current development preview with its workspace at the repository root. The macOS implementation remains an active beta maintained on `master`.
+Amazon Music RPC has two Windows implementations: native Rust/Slint v6.0.0 is the primary Windows version, with its workspace at the repository root; Python v5 is maintained as Legacy/LTS under `legacy/v5/` and remains independently buildable. The macOS implementation remains an active beta; its behavior and build support are unchanged by the Windows v6 work.
 
 ## Windows Runtime Boundaries
 

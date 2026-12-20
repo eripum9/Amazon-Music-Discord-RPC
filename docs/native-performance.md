@@ -1,4 +1,4 @@
-# Windows v6 preview: performance and acceptance
+# Windows v6: performance and acceptance
 
 Based on master at 1476710af3df041a9eebb4500092be0056257663. Measurements
 below are from earlier previews, not release benchmarks.
