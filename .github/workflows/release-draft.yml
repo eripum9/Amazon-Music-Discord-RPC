@@ -16,6 +16,11 @@ on:
         required: true
         default: false
         type: boolean
+      artifact_only:
+        description: Upload verified installer and checksum to Actions without modifying releases
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: draft-release
@@ -198,6 +203,7 @@ jobs:
           }
 
       - name: Generate draft notes
+        if: ${{ !inputs.artifact_only }}
         shell: pwsh
         env:
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
@@ -219,7 +225,19 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      - name: Upload verified package for manual review
+        if: inputs.artifact_only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-installer-${{ steps.source.outputs.tag }}
+          path: |
+            target/release/bundle/nsis/AmazonMusicRPC_Setup.exe
+            target/release/bundle/nsis/AmazonMusicRPC_Setup.exe.sha256
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Create or update draft release
+        if: ${{ !inputs.artifact_only }}
         shell: pwsh
         env:
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
