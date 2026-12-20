@@ -1,4 +1,5 @@
 // MIT License - Copyright (c) 2026 eripum9
+use ring::digest::{SHA256, digest};
 use semver::Version;
 use serde_json::{Value, json};
 use std::{
@@ -123,6 +124,30 @@ fn sync_profile(root: &Path) -> io::Result<()> {
     Ok(())
 }
 
+fn repair_v600_script(dir: &Path) -> io::Result<()> {
+    // Only the original v6.0.0 bridge, allowing for Windows checkout line endings.
+    const ORIGINAL: &[u8; 32] = b"\x32\xa1\x84\x08\x61\xca\x75\x8f\x63\x36\x8e\xd3\x45\x5e\xee\x36\xee\x13\xba\x9a\x2d\xf1\x4c\xec\xc2\xf5\xf9\x60\xae\x95\x58\x4f";
+    let path = dir.join("plugin.js");
+    if fs::metadata(&path)?.len() > 8192 {
+        return Ok(());
+    }
+    let bytes = fs::read(&path)?;
+    let Ok(source) = std::str::from_utf8(&bytes) else {
+        return Ok(());
+    };
+    if digest(&SHA256, source.replace("\r\n", "\n").as_bytes()).as_ref() != ORIGINAL {
+        return Ok(());
+    }
+    let mut file = tempfile::NamedTempFile::new_in(dir)?;
+    file.write_all(SCRIPT)?;
+    file.as_file().sync_all()?;
+    if !ordinary(&path, false)? || fs::read(&path)? != bytes {
+        return Err(io::Error::other("Amazify bridge changed during repair"));
+    }
+    file.persist(path)?;
+    Ok(())
+}
+
 fn sync(dir: &Path) -> io::Result<()> {
     let path = dir.join("manifest.json");
     if !ordinary(&dir.join("plugin.js"), false)?
@@ -142,6 +167,9 @@ fn sync(dir: &Path) -> io::Result<()> {
             .is_some_and(|v| v <= Version::parse(VERSION).unwrap())
     {
         return Ok(());
+    }
+    if manifest["version"] == "6.0.0" {
+        repair_v600_script(dir)?;
     }
     // Amazify loads this asset before the first status push and restores it
     // on disconnect. Keep the legacy icon and any user-supplied path intact.
@@ -207,6 +235,39 @@ fn restores_missing_bridge_after_v5_uninstall_and_repairs_incomplete_copy() {
     assert_eq!(fs::read(dir.join("plugin.js")).unwrap(), SCRIPT);
     let js = std::str::from_utf8(SCRIPT).unwrap();
     assert!(js.contains("__amrpcAmazifyBridge") && !js.contains("fetch("));
+}
+
+#[test]
+fn upgrades_only_the_shipped_v600_bridge() {
+    let profile = tempfile::tempdir().unwrap();
+    let root = profile.path();
+    fs::create_dir(root.join("plugins")).unwrap();
+    sync_profile(root).unwrap();
+    let dir = root.join("plugins").join(ID);
+    let manifest = dir.join("manifest.json");
+    let script = dir.join("plugin.js");
+    let mut old: Value = serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
+    old["version"] = json!("6.0.0");
+    let fixed = std::str::from_utf8(SCRIPT).unwrap().replace("\r\n", "\n");
+    assert!(!fixed.contains("replaceChildren"));
+    let original = fixed.replace(".textContent = \"\";", ".replaceChildren();");
+    for candidate in [
+        original.clone(),
+        original.replace('\n', "\r\n"),
+        format!("{original}// custom"),
+    ] {
+        fs::write(&manifest, old.to_string()).unwrap();
+        fs::write(&script, &candidate).unwrap();
+        sync_profile(root).unwrap();
+        let expected = if candidate.ends_with("// custom") {
+            candidate.as_bytes()
+        } else {
+            SCRIPT
+        };
+        assert_eq!(fs::read(&script).unwrap(), expected);
+        let updated: Value = serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
+        assert_eq!(updated["version"], VERSION);
+    }
 }
 
 #[test]
