@@ -559,15 +559,10 @@ def test_similarly_named_non_amazon_package_is_rejected():
 def test_spoofed_family_or_location_is_rejected():
     always = lambda path: True
     cases = [
-        # right family name, but the folder is not the Amazon package folder
         _genuine_entry(InstallLocation=r"C:\Program Files\WindowsApps\EvilAmazonMusic_1.0.0.0_x64__other"),
-        # Amazon-looking folder outside WindowsApps
         _genuine_entry(InstallLocation=r"C:\Temp\AmazonMobileLLC.AmazonMusic_9.5.2.0_x86__kc6t79cpj4tp0"),
-        # folder does not match the reported full name
         _genuine_entry(PackageFullName="AmazonMobileLLC.AmazonMusic_9.6.0.0_x86__kc6t79cpj4tp0"),
-        # wrong publisher id in the family name
         _genuine_entry(PackageFamilyName="AmazonMobileLLC.AmazonMusic_otherpublisher"),
-        # network share
         _genuine_entry(InstallLocation=r"\\server\WindowsApps\AmazonMobileLLC.AmazonMusic_9.5.2.0_x86__kc6t79cpj4tp0"),
     ]
     for entry in cases:

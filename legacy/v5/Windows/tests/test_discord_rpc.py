@@ -1,6 +1,12 @@
 # MIT License - Copyright (c) 2026 eripum9
 
+import asyncio
+import json
+import struct
 import threading
+
+import pytest
+from pypresence.exceptions import InvalidID, InvalidPipe
 
 import discord_rpc
 from discord_rpc import DiscordRPC, _button_signature, _discord_asset_text
@@ -33,6 +39,84 @@ def make_rpc(fake):
     rpc._closed = False
     rpc._shutdown_lock = threading.Lock()
     return rpc
+
+
+class HandshakePresence:
+    def __init__(self, available=None, response=None):
+        self.pipe = None
+        self.client_id = "client"
+        self.response_timeout = 1
+        self._events_on = False
+        self.available = available
+        self.response = response if response is not None else {"evt": "READY"}
+        self.paths = []
+        self.sent = []
+        self.closed = False
+
+    async def create_reader_writer(self, path):
+        self.paths.append(path)
+        if not path.endswith(f"-{self.available}"):
+            raise InvalidPipe
+        self.sock_reader = asyncio.StreamReader()
+        data = json.dumps(self.response).encode()
+        self.sock_reader.feed_data(struct.pack("<ii", 1, len(data)) + data)
+        self.sock_writer = self
+
+    def send_data(self, opcode, data):
+        self.sent.append((opcode, data))
+
+    def close(self):
+        self.closed = True
+
+
+def test_handshake_connects_to_later_pipe_without_filesystem_exists():
+    presence = HandshakePresence(available=1)
+    asyncio.run(discord_rpc.WindowsPresence.handshake(presence))
+    assert presence.paths == [r"\\.\pipe\discord-ipc-0", r"\\.\pipe\discord-ipc-1"]
+    assert presence.sent == [(0, {"v": 1, "client_id": "client"})]
+
+
+def test_handshake_reports_no_available_pipe_without_claiming_discord_is_missing():
+    presence = HandshakePresence()
+    with pytest.raises(RuntimeError, match="No Discord IPC pipe was available"):
+        asyncio.run(discord_rpc.WindowsPresence.handshake(presence))
+    assert len(presence.paths) == 10
+    assert not presence.sent
+
+
+def test_handshake_does_not_hide_access_errors():
+    presence = HandshakePresence()
+
+    async def denied(_path):
+        raise PermissionError("access denied")
+
+    presence.create_reader_writer = denied
+    with pytest.raises(PermissionError, match="access denied"):
+        asyncio.run(discord_rpc.WindowsPresence.handshake(presence))
+
+
+def test_handshake_preserves_invalid_client_rejection_and_closes_pipe():
+    presence = HandshakePresence(available=0, response={"code": 4000, "message": "Invalid Client ID"})
+    with pytest.raises(InvalidID):
+        asyncio.run(discord_rpc.WindowsPresence.handshake(presence))
+    assert presence.closed
+
+
+def test_handshake_does_not_accept_a_non_ready_response():
+    presence = HandshakePresence(available=0, response={"evt": "ERROR"})
+    with pytest.raises(InvalidPipe):
+        asyncio.run(discord_rpc.WindowsPresence.handshake(presence))
+    assert presence.closed
+
+
+def test_discord_rpc_uses_windows_presence_and_connects(monkeypatch):
+    presence = FakePresence()
+    presence.connect = lambda: presence.calls.append(("connect", None))
+    monkeypatch.setattr(discord_rpc, "WindowsPresence", lambda client_id: presence)
+    rpc = DiscordRPC("client")
+    rpc.connect()
+    assert rpc.connected
+    assert presence.calls == [("connect", None)]
 
 
 def test_asset_text_handles_one_letter_album_and_track():

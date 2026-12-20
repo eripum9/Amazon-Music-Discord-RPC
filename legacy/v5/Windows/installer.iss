@@ -2,9 +2,14 @@
 #define MyAppVersion "5.1.0"
 #define MyAppPublisher "PumpgunStudios"
 #define MyAppExeName "AmazonMusicRPC.exe"
+#define MyAppId "{8F2B3A1E-4C5D-6E7F-8A9B-0C1D2E3F4A5B}"
+#define BuiltExe AddBackslash(SourcePath) + "dist\" + MyAppExeName
+#if GetFileVersionString(BuiltExe) != MyAppVersion || GetVersionNumbersString(BuiltExe) != MyAppVersion + ".0"
+  #error "Built executable version does not match MyAppVersion; rebuild the executable first."
+#endif
 
 [Setup]
-AppId={{8F2B3A1E-4C5D-6E7F-8A9B-0C1D2E3F4A5B}
+AppId={# "{" + MyAppId}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
@@ -64,6 +69,30 @@ Type: dirifempty; Name: "{userprograms}\{#MyAppName}"
 Type: dirifempty; Name: "{commonprograms}\{#MyAppName}"
 
 [Code]
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  RegKey, InstalledVersion: string;
+  VersionMS, VersionLS: Cardinal;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    RegKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#MyAppId}_is1';
+    if not RegKeyExists(HKEY_CURRENT_USER, RegKey) then
+      RaiseException('The uninstall registry entry was not created.');
+    if not GetVersionNumbers(ExpandConstant('{app}\{#MyAppExeName}'), VersionMS, VersionLS) then
+      RaiseException('Installed executable version could not be read.');
+    if not GetVersionNumbersString(ExpandConstant('{app}\{#MyAppExeName}'), InstalledVersion) or
+       (InstalledVersion <> '{#MyAppVersion}.0') then
+      RaiseException('Installed executable version does not match the installer.');
+    if not RegWriteStringValue(HKEY_CURRENT_USER, RegKey, 'DisplayVersion', '{#MyAppVersion}') or
+       not RegWriteDWordValue(HKEY_CURRENT_USER, RegKey, 'MajorVersion', VersionMS shr 16) or
+       not RegWriteDWordValue(HKEY_CURRENT_USER, RegKey, 'MinorVersion', VersionMS and $FFFF) or
+       not RegWriteDWordValue(HKEY_CURRENT_USER, RegKey, 'VersionMajor', VersionMS shr 16) or
+       not RegWriteDWordValue(HKEY_CURRENT_USER, RegKey, 'VersionMinor', VersionMS and $FFFF) then
+      RaiseException('Could not update the uninstall version.');
+  end;
+end;
+
 procedure KillRunningApp;
 var
   ResultCode: Integer;

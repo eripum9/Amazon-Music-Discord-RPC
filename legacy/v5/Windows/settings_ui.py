@@ -199,7 +199,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     margin: 4px 0;
   }
 
-  /* Dropdown / Select */
   select {
     appearance: none;
     -webkit-appearance: none;
@@ -220,7 +219,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   select:hover { border-color: #5865f2; }
   select:focus { border-color: #5865f2; box-shadow: 0 0 0 1px #5865f250; }
 
-  /* Text input */
   input[type="text"], input[type="number"] {
     background: #383838;
     color: #e4e4e4;
@@ -254,7 +252,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   textarea:hover { border-color: #5865f2; }
   textarea:focus { border-color: #5865f2; box-shadow: 0 0 0 1px #5865f250; }
 
-  /* Custom ID field */
   .custom-id-group {
     margin-top: 10px;
     overflow: hidden;
@@ -375,7 +372,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   .auth-btn:hover { background: #b30d06; }
   .auth-btn:disabled { background: #555; cursor: default; }
 
-  /* Toggle switch */
   .toggle {
     position: relative;
     width: 40px;

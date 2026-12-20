@@ -6,7 +6,7 @@ import liblistenbrainz
 
 try:
     from .task_supervisor import TaskSupervisor
-except ImportError:  # Direct execution and the existing Windows frozen entrypoint.
+except ImportError:
     from task_supervisor import TaskSupervisor
 
 

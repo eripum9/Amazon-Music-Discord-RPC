@@ -1,10 +1,33 @@
 import os
+import ast
 import PySide6
 from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.win32.versioninfo import VSVersionInfo, FixedFileInfo, StringFileInfo, StringTable, StringStruct, VarFileInfo, VarStruct
 
 block_cipher = None
 project_dir = os.path.dirname(os.path.abspath(SPEC))
 repository_dir = os.path.abspath(os.path.join(project_dir, '..', '..', '..'))
+with open(os.path.join(project_dir, 'config.py'), encoding='utf-8') as config_file:
+    config_tree = ast.parse(config_file.read())
+versions = [ast.literal_eval(node.value) for node in config_tree.body
+            if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == 'APP_VERSION' for target in node.targets)]
+if len(versions) != 1 or not isinstance(versions[0], str):
+    raise ValueError('config.py must declare exactly one literal APP_VERSION')
+app_version = versions[0]
+version_parts = app_version.split('.')
+if len(version_parts) != 3 or any(not part.isascii() or not part.isdigit() or int(part) > 65535 for part in version_parts):
+    raise ValueError('APP_VERSION must have three numeric components in the Windows version range')
+numeric_version = tuple(map(int, version_parts)) + (0,)
+version_info = VSVersionInfo(
+    ffi=FixedFileInfo(filevers=numeric_version, prodvers=numeric_version),
+    kids=[StringFileInfo([StringTable('040904b0', [
+        StringStruct('CompanyName', 'PumpgunStudios'),
+        StringStruct('FileDescription', 'Amazon Music RPC'),
+        StringStruct('FileVersion', app_version),
+        StringStruct('ProductName', 'Amazon Music RPC'),
+        StringStruct('ProductVersion', app_version),
+    ])]), VarFileInfo([VarStruct('Translation', [1033, 1200])])],
+)
 shared_hidden_imports = collect_submodules('Shared')
 pyside_dir = os.path.dirname(PySide6.__file__)
 qt_runtime_binaries = [
@@ -141,4 +164,5 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     icon=os.path.join(project_dir, 'icon.ico'),
+    version=version_info,
 )

@@ -1,14 +1,53 @@
 # MIT License - Copyright (c) 2026 eripum9
 
+import asyncio
 import json
 import os
+import struct
 import threading
 import time
 import traceback
 from pypresence import Presence
+from pypresence.exceptions import DiscordError, InvalidID, InvalidPipe
 from pypresence.types import ActivityType
 
 UNCHANGED_ACTIVITY_RESEND_SECONDS = 60
+
+
+class WindowsPresence(Presence):
+    async def handshake(self):
+        # Named pipes do not reliably pass os.path.exists, used by pypresence 4.6.2.
+        indexes = range(10) if self.pipe is None else (self.pipe,)
+        for index in indexes:
+            try:
+                await self.create_reader_writer(rf"\\.\pipe\discord-ipc-{index}")
+                break
+            except InvalidPipe:
+                continue
+        else:
+            raise RuntimeError("No Discord IPC pipe was available; check that a compatible Discord client is running.")
+
+        try:
+            self.send_data(0, {"v": 1, "client_id": self.client_id})
+            preamble = await asyncio.wait_for(self.sock_reader.readexactly(8), self.response_timeout)
+            opcode, length = struct.unpack("<ii", preamble)
+            if not 0 <= length <= 1024 * 1024:
+                raise ValueError("Invalid Discord handshake frame length")
+            data = json.loads(await asyncio.wait_for(self.sock_reader.readexactly(length), self.response_timeout))
+            if not isinstance(data, dict):
+                raise InvalidPipe
+            if "code" in data:
+                if data.get("message") == "Invalid Client ID":
+                    raise InvalidID
+                raise DiscordError(data["code"], data.get("message", "Discord handshake failed"))
+            if opcode != 1 or data.get("evt") != "READY":
+                raise InvalidPipe
+            if self._events_on:
+                self.sock_reader.feed_data = self.on_event
+        except BaseException:
+            self.sock_writer.close()
+            raise
+
 
 STATUS_DISPLAY_TYPES = {
     "application": 0,
@@ -85,7 +124,7 @@ def _button_signature(buttons):
 class DiscordRPC:
     def __init__(self, client_id):
         self.client_id = client_id
-        self.rpc = Presence(client_id)
+        self.rpc = WindowsPresence(client_id)
         self.connected = False
         self._last_track_key = None
         self._last_button_signature = None
