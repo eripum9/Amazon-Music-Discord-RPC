@@ -103,7 +103,10 @@ and credentials must remain intact until migration is verified and cleanup
 begins. Rerun setup to resume an interrupted transfer. After verified migration,
 setup removes recognized v5 program files, shortcuts and registration for the
 standard per-user installation while keeping the v5 profile, saved accounts and
-Amazify plugin. Do not run both clients together.
+Amazify plugin. If you reinstall v5 after migration, quit both clients and
+rerun v6 setup. It removes the recognized default v5 installation and its
+matching startup entry again without importing old settings over v6.
+Do not run both clients together.
 Silent installs skip copying unless invoked with /S /MIGRATEV5; that option
 does not replace an existing v6 profile. The same cleanup checks apply to
 silent installations. Skipping migration on an unmigrated profile keeps v5.
@@ -139,7 +142,11 @@ To test a real public download without launching the installer, run
   is only a hint. Process and page verification still run before use. A
   verified Store install or a trusted explicit desktop path is required.
   AMRPC_DEVTOOLS_PORT and enabled Amazify plugin state are candidate hints,
-  never proof of ownership. On normal startup, v6 updates the existing RPC bridge manifest and adds an Echo icon for when the plugin is waiting or RPC is stopped. The bridge receives a read-only protocol 1 status summary on verified sessions. v6 never installs or enables Amazify, replaces its scripts, or accepts commands from the page. A v5 startup may restore the v5 plugin manifest.
+  never proof of ownership. On normal startup, v6 restores its missing read-only
+  status plugin in an existing Amazify profile, including the Echo icon. An
+  explicit disable is respected. Restart Amazify if it was running during
+  recovery. The plugin receives a protocol 1 status summary on verified sessions.
+  v6 does not install Amazify itself or accept commands from the page.
 - services: asynchronous provider search and native scrobbling. No durable
   retry queue yet. The client does not blindly retransmit partially accepted
   submissions. Privacy cancels pending tasks; data already accepted by a

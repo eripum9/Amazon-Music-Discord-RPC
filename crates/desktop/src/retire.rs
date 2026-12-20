@@ -1,5 +1,5 @@
 // MIT License - Copyright (c) 2026 eripum9
-//! One-time v5 cleanup after successful profile and startup migration.
+//! v5 cleanup after successful profile and startup migration.
 //! Exit codes: 10 busy, 11 migration incomplete, 12 invalid installation,
 //! 13 registry error, 14 filesystem error, 15 shortcut inspection error.
 use std::{
@@ -52,10 +52,12 @@ const FILE_NAMES: &[&str] = &[
     "unins000.msg",
 ];
 
-fn cleanup_pending(profile: &Path) -> Result<bool, i32> {
+fn validate_migration_and_was_retired(profile: &Path) -> Result<bool, i32> {
     checked_ancestors(profile).map_err(|_| MIGRATION)?;
-    if exists(&profile.join("retired-v5")).map_err(|_| MIGRATION)? {
-        return Ok(false);
+    let retired = profile.join("retired-v5");
+    let previously_retired = exists(&retired).map_err(|_| MIGRATION)?;
+    if previously_retired && !regular(&retired).map_err(|_| MIGRATION)? {
+        return Err(MIGRATION);
     }
     if !regular(&profile.join("migrated-v5")).map_err(|_| MIGRATION)?
         || fs::read(profile.join("migrated-v5")).map_err(|_| MIGRATION)? != b"1"
@@ -65,15 +67,30 @@ fn cleanup_pending(profile: &Path) -> Result<bool, i32> {
     {
         return Err(MIGRATION);
     }
-    Ok(true)
+    Ok(previously_retired)
+}
+
+fn legacy_startup(
+    run: &RegKey,
+    install: &Path,
+    previously_retired: bool,
+) -> Result<Option<String>, i32> {
+    let command: String = match run.get_value("AmazonMusicRPC") {
+        Ok(value) => value,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(MIGRATION),
+    };
+    let expected = format!("\"{}\" --startup", install.join(APP).display());
+    if !previously_retired || !command.eq_ignore_ascii_case(&expected) {
+        return Err(MIGRATION);
+    }
+    Ok(Some(command))
 }
 
 pub fn run() -> Result<(), i32> {
     let _guard = crate::migration::guard()?;
     let profile = crate::migration::profile().map_err(|_| MIGRATION)?;
-    if !cleanup_pending(&profile)? {
-        return Ok(());
-    }
+    let previously_retired = validate_migration_and_was_retired(&profile)?;
     let local = known_folder(&FOLDERID_LocalAppData)?;
     let install = local.join("Programs").join("Amazon Music RPC");
     let exe = std::env::current_exe().map_err(|_| INSTALL)?;
@@ -86,13 +103,18 @@ pub fn run() -> Result<(), i32> {
         return Err(INSTALL);
     }
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    // A user may have re-enabled v5 at sign-in after the initial migration.
-    let startup = hkcu
-        .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Run")
-        .and_then(|run| run.get_raw_value("AmazonMusicRPC"));
-    if !matches!(startup, Err(e) if e.kind() == io::ErrorKind::NotFound) {
-        return Err(MIGRATION);
-    }
+    let startup = match hkcu.open_subkey_with_flags(
+        r"Software\Microsoft\Windows\CurrentVersion\Run",
+        KEY_READ | KEY_WRITE,
+    ) {
+        Ok(key) => Some(key),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        Err(_) => return Err(REGISTRY),
+    };
+    let old_startup = match &startup {
+        Some(key) => legacy_startup(key, &install, previously_retired)?,
+        None => None,
+    };
     let current = hkcu
         .open_subkey(
             r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Amazon Music RPC v6 Native",
@@ -145,10 +167,20 @@ pub fn run() -> Result<(), i32> {
     }
     links.push((desktop.join("Amazon Music RPC.lnk"), install.join(APP), ""));
     remove_installation(&install, &links)?;
+    if old_startup.is_some() {
+        let startup = startup.as_ref().ok_or(REGISTRY)?;
+        if legacy_startup(startup, &install, previously_retired)? != old_startup {
+            return Err(MIGRATION);
+        }
+        startup
+            .delete_value("AmazonMusicRPC")
+            .map_err(|_| REGISTRY)?;
+    }
     drop(key);
     hkcu.delete_subkey(UNINSTALL).map_err(|_| REGISTRY)?;
-    // Future v6 updates must not remove a deliberately reinstalled v5 copy.
-    fs::File::create_new(profile.join("retired-v5")).map_err(|_| FILES)?;
+    if !previously_retired {
+        fs::File::create_new(profile.join("retired-v5")).map_err(|_| FILES)?;
+    }
     Ok(())
 }
 
@@ -370,7 +402,7 @@ fn shortcut_matches(path: &Path, target: &Path, args: &str) -> Result<bool, i32>
 mod tests {
     use super::*;
     #[test]
-    fn automatic_cleanup_requires_a_completed_migration_and_runs_once() {
+    fn automatic_cleanup_requires_a_completed_migration_even_on_repeat() {
         let temp = tempfile::tempdir().unwrap();
         let profile = temp.path().join("v6");
         let source = temp.path().join("v5");
@@ -380,16 +412,44 @@ mod tests {
             br#"{"privacy_private_session":true}"#,
         )
         .unwrap();
-        assert_eq!(cleanup_pending(&profile), Err(MIGRATION));
+        assert_eq!(validate_migration_and_was_retired(&profile), Err(MIGRATION));
         amrpc_config::migrate_v5(&source, &profile, false, false).unwrap();
-        assert_eq!(cleanup_pending(&profile), Err(MIGRATION));
+        assert_eq!(validate_migration_and_was_retired(&profile), Err(MIGRATION));
         let store = amrpc_config::Store::open(profile.clone()).unwrap();
         store.finish_migration().unwrap();
-        assert_eq!(cleanup_pending(&profile), Ok(true));
+        assert_eq!(validate_migration_and_was_retired(&profile), Ok(false));
         fs::write(profile.join("retired-v5"), b"").unwrap();
-        assert_eq!(cleanup_pending(&profile), Ok(false));
+        assert_eq!(validate_migration_and_was_retired(&profile), Ok(true));
+        fs::write(profile.join("startup-v5.pending"), b"").unwrap();
+        assert_eq!(validate_migration_and_was_retired(&profile), Err(MIGRATION));
         assert!(source.join("config.json").is_file());
         assert_eq!(store.snapshot()["privacy_private_session"], true);
+    }
+    #[test]
+    fn repeat_startup_requires_the_exact_standard_command() {
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        let path = format!(r"Software\AmazonMusicRPCRetireTest-{}", std::process::id());
+        let (run, _) = hkcu.create_subkey(&path).unwrap();
+        let install = Path::new(r"C:\Users\test\AppData\Local\Programs\Amazon Music RPC");
+        let command = format!("\"{}\" --startup", install.join(APP).display());
+        assert_eq!(legacy_startup(&run, install, true), Ok(None));
+        run.set_value("AmazonMusicRPC", &command).unwrap();
+        assert_eq!(
+            legacy_startup(&run, install, true),
+            Ok(Some(command.clone()))
+        );
+        assert_eq!(legacy_startup(&run, install, false), Err(MIGRATION));
+        run.set_value("AmazonMusicRPC", &format!("{command} --extra"))
+            .unwrap();
+        assert_eq!(legacy_startup(&run, install, true), Err(MIGRATION));
+        run.set_value(
+            "AmazonMusicRPC",
+            &r#""C:\Other\AmazonMusicRPC.exe" --startup"#,
+        )
+        .unwrap();
+        assert_eq!(legacy_startup(&run, install, true), Err(MIGRATION));
+        drop(run);
+        hkcu.delete_subkey(&path).unwrap();
     }
     #[test]
     fn registration_requires_exact_identity_and_paths() {

@@ -1,0 +1,139 @@
+/* MIT License - Copyright (c) 2026 eripum9 */
+.amrpc-amazify-button {
+  height: 36px !important;
+  min-width: 98px !important;
+  margin-right: 10px !important;
+  padding: 0 12px !important;
+  border: 0 !important;
+  border-radius: 18px !important;
+  background: rgba(30, 215, 96, .95) !important;
+  color: #08120c !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  font: 800 12px/1 "Segoe UI", sans-serif !important;
+  letter-spacing: 0 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.16), 0 8px 22px rgba(0,0,0,.28) !important;
+}
+
+.amrpc-amazify-button[data-tone="private"] {
+  background: rgba(88, 101, 242, .96) !important;
+  color: #fff !important;
+}
+
+.amrpc-amazify-button[data-tone="paused"] {
+  background: rgba(255, 209, 102, .96) !important;
+  color: #17110a !important;
+}
+
+.amrpc-amazify-button[data-tone="waiting"] {
+  background: rgba(139, 143, 152, .96) !important;
+  color: #fff !important;
+}
+
+.amrpc-amazify-button[data-tone="offline"] {
+  background: rgba(255, 77, 77, .96) !important;
+  color: #fff !important;
+}
+
+.amrpc-amazify-button img {
+  width: 18px !important;
+  height: 18px !important;
+  border-radius: 4px !important;
+  object-fit: cover !important;
+  flex: 0 0 auto !important;
+}
+
+.amrpc-amazify-button .amrpc-status-label {
+  display: inline-block !important;
+  min-width: 44px !important;
+  text-align: left !important;
+}
+
+#amrpc-amazify-panel {
+  position: fixed;
+  top: 76px;
+  right: 22px;
+  width: 316px;
+  z-index: 1000000;
+  box-sizing: border-box;
+  background: rgba(22, 24, 28, .96);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 10px;
+  box-shadow: 0 18px 48px rgba(0,0,0,.45);
+  color: #fff;
+  font: 13px/1.35 "Segoe UI", sans-serif;
+  letter-spacing: 0;
+  padding: 12px;
+}
+
+#amrpc-amazify-panel[hidden] { display: none !important; }
+
+#amrpc-amazify-panel .amrpc-menu-head,
+#amrpc-amazify-panel .amrpc-diag-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#amrpc-amazify-panel .amrpc-menu-head { padding: 2px 2px 11px; }
+#amrpc-amazify-panel .amrpc-menu-title { font-size: 14px; font-weight: 750; }
+#amrpc-amazify-panel .amrpc-menu-origin {
+  margin-top: 2px;
+  color: rgba(255,255,255,.55);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+#amrpc-amazify-panel .amrpc-pill {
+  min-width: 52px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(30, 215, 96, .18);
+  color: #66f29a;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+
+#amrpc-amazify-panel .amrpc-pill[data-tone="waiting"] { background: rgba(139,143,152,.2); color: #d2d4d8; }
+#amrpc-amazify-panel .amrpc-pill[data-tone="offline"] { background: rgba(255,77,77,.18); color: #ff8585; }
+#amrpc-amazify-panel .amrpc-pill[data-tone="paused"] { background: rgba(255,209,102,.18); color: #ffd166; }
+#amrpc-amazify-panel .amrpc-pill[data-tone="private"] { background: rgba(88,101,242,.2); color: #b6bdff; }
+
+#amrpc-amazify-panel .amrpc-diag {
+  padding-top: 12px;
+  border-top: 1px solid rgba(255,255,255,.08);
+}
+
+#amrpc-amazify-panel .amrpc-diag-title {
+  margin-bottom: 8px;
+  color: rgba(255,255,255,.62);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+#amrpc-amazify-panel .amrpc-diag-row { padding: 6px 2px; color: rgba(255,255,255,.72); }
+#amrpc-amazify-panel .amrpc-diag-row strong { color: rgba(255,255,255,.95); font-weight: 650; text-align: right; }
+#amrpc-amazify-panel .amrpc-dot {
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  display: inline-block;
+  border-radius: 50%;
+  background: #1ed760;
+  box-shadow: 0 0 12px rgba(30,215,96,.75);
+}
+
+#amrpc-amazify-panel .amrpc-diag-row[data-state="bad"] .amrpc-dot { background: #ff4d4d; box-shadow: 0 0 12px rgba(255,77,77,.75); }
+#amrpc-amazify-panel .amrpc-diag-row[data-state="muted"] .amrpc-dot { background: #8b8f98; box-shadow: none; }
+#amrpc-amazify-panel .amrpc-diag-row[data-state="warn"] .amrpc-dot { background: #ffd166; box-shadow: 0 0 12px rgba(255,209,102,.65); }
+
+@media (max-width: 380px) {
+  #amrpc-amazify-panel { right: 8px; width: min(316px, calc(100vw - 16px)); }
+}
