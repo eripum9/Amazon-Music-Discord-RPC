@@ -6,12 +6,12 @@ on:
       - fix/52-metadata-owner-verification
     paths:
       - .github/workflows/metadata-owner-diagnostic.yml
-      - Windows/amazon_devtools.py
-      - Windows/config.py
-      - Windows/installer.iss
-      - Windows/windows_listener_owner.py
-      - Windows/tests/test_owner_diagnostics.py
-      - Windows/tests/test_windows_listener_owner.py
+      - legacy/v5/Windows/amazon_devtools.py
+      - legacy/v5/Windows/config.py
+      - legacy/v5/Windows/installer.iss
+      - legacy/v5/Windows/windows_listener_owner.py
+      - legacy/v5/Windows/tests/test_owner_diagnostics.py
+      - legacy/v5/Windows/tests/test_windows_listener_owner.py
       - docs/issue-52-diagnostic.md
   workflow_dispatch:
 
@@ -35,13 +35,13 @@ jobs:
         with:
           python-version: "3.12.10"
           cache: pip
-          cache-dependency-path: Windows/requirements-release.txt
+          cache-dependency-path: legacy/v5/Windows/requirements-release.txt
 
       - name: Install pinned build dependencies
-        run: python -m pip install --require-hashes --only-binary=winsdk -r Windows/requirements-release.txt
+        run: python -m pip install --require-hashes --only-binary=winsdk -r legacy/v5/Windows/requirements-release.txt
 
       - name: Validate owner diagnostics
-        run: python -m pytest Windows/tests/test_amazon_devtools.py Windows/tests/test_owner_diagnostics.py Windows/tests/test_windows_listener_owner.py -q
+        run: python -m pytest legacy/v5/Windows/tests/test_amazon_devtools.py legacy/v5/Windows/tests/test_owner_diagnostics.py legacy/v5/Windows/tests/test_windows_listener_owner.py -q
 
       - name: Install Inno Setup
         shell: pwsh
@@ -59,14 +59,14 @@ jobs:
           "INNO_COMPILER=$compiler" >> $env:GITHUB_ENV
 
       - name: Build diagnostic executable
-        run: python -m PyInstaller Windows/AmazonMusicRPC.spec --noconfirm --clean --workpath Windows/build --distpath Windows/dist
+        run: python -m PyInstaller legacy/v5/Windows/AmazonMusicRPC.spec --noconfirm --clean --workpath legacy/v5/Windows/build --distpath legacy/v5/Windows/dist
 
       - name: Build diagnostic installer and evidence
         shell: pwsh
         run: |
-          $outputDir = Join-Path $env:GITHUB_WORKSPACE 'Windows/diagnostic_output'
+          $outputDir = Join-Path $env:GITHUB_WORKSPACE 'legacy/v5/Windows/diagnostic_output'
           New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
-          & $env:INNO_COMPILER "/O$outputDir" '/FAmazonMusicRPC_Setup_v5.0.4_issue52-final-test' Windows/installer.iss
+          & $env:INNO_COMPILER "/O$outputDir" '/FAmazonMusicRPC_Setup_v5.0.4_issue52-final-test' legacy/v5/Windows/installer.iss
           if ($LASTEXITCODE -ne 0) {
             throw "Installer compilation failed: $LASTEXITCODE"
           }
@@ -83,7 +83,7 @@ jobs:
             installer = $installerName
             sha256 = $hash
           } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $outputDir 'build-info.json') -Encoding utf8NoBOM
-          python Windows/release_smoke.py --installer $installer --executable Windows/dist/AmazonMusicRPC.exe --expected-pillow 13.0.0
+          python legacy/v5/Windows/release_smoke.py --installer $installer --executable legacy/v5/Windows/dist/AmazonMusicRPC.exe --expected-pillow 13.0.0
           if ($LASTEXITCODE -ne 0) {
             throw 'Diagnostic artifact smoke check failed.'
           }
@@ -93,7 +93,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: AmazonMusicRPC-v5.0.4-issue52-final-test-${{ github.run_id }}
-          path: Windows/diagnostic_output/
+          path: legacy/v5/Windows/diagnostic_output/
           if-no-files-found: error
           retention-days: 30
 

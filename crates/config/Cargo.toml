@@ -1,0 +1,14 @@
+# MIT License - Copyright (c) 2026 eripum9
+[package]
+name = "amrpc-config"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+base64 = "0.22"
+ring = "0.17"
+serde_json.workspace = true
+tempfile = "3"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Security_Credentials"] }

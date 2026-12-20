@@ -113,7 +113,7 @@ python -m MacOS.main
 Run automated checks from the repository root:
 
 ```bash
-python -m pip install -r Windows/requirements-dev.txt
+python -m pip install -r legacy/v5/Windows/requirements-dev.txt
 python -m pytest MacOS/tests Shared/tests
 python -m compileall -q MacOS Shared
 ```

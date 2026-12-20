@@ -18,7 +18,7 @@ def _read_plist(path):
 
 def test_macos_beta_version_tracks_the_windows_source_release():
     versions = []
-    for platform in ("Windows", "MacOS"):
+    for platform in ("legacy/v5/Windows", "MacOS"):
         tree = ast.parse((PROJECT_DIR / platform / "config.py").read_text(encoding="utf-8"))
         value = next(node.value for node in tree.body if isinstance(node, ast.Assign)
                      and any(isinstance(target, ast.Name) and target.id == "APP_VERSION" for target in node.targets))
@@ -84,12 +84,13 @@ def test_dmg_layout_contains_applications_drop_target(tmp_path):
 def test_spec_packages_the_shared_application_icon_and_macos_probe():
     spec = (MACOS_DIR / "AmazonMusicRPC.spec").read_text(encoding="utf-8")
 
-    assert 'PROJECT_DIR / "Windows" / "icon.png"' in spec
+    assert 'PROJECT_DIR / "legacy/v5/Windows/icon.png"' in spec
+    assert (PROJECT_DIR / "legacy/v5/Windows/icon.png").is_file()
     assert 'MACOS_DIR / "amazon_music_now_playing.js"' in spec
     assert 'collect_submodules("Shared")' in spec
     assert 'collect_data_files("Shared")' in spec
-    assert 'str(PROJECT_DIR / "Windows")' in spec
-    assert '"Windows.discord_rpc"' in spec
+    assert 'str(PROJECT_DIR / "legacy/v5/Windows")' in spec
+    assert '"legacy.v5.Windows.discord_rpc"' in spec
     assert 'bundle_identifier="io.github.eripum9.amazon-music-rpc"' in spec
     assert 'MACOS_DIR / "main.py"' in spec
 

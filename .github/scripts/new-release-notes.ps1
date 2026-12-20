@@ -6,6 +6,14 @@ param(
 )
 
 $generatedText = $GeneratedNotes -join [Environment]::NewLine
+$upgrade = if ($Version.StartsWith('6.')) {
+    @"
+
+**Upgrading from v5:** Quit v5 and leave the option to copy your settings and scrobbling accounts checked. After a successful migration, setup automatically removes the verified default v5 installation and keeps your v5 profile and Amazify plugin. Later v6 updates keep your v6 settings.
+
+Python v5 remains available from source as Legacy / LTS for security fixes, necessary dependency updates and critical fixes. New features target the native Rust version.
+"@
+}
 
 $body = @"
 Discord Rich Presence integration for Amazon Music.
@@ -29,6 +37,7 @@ $generatedText
 ## Installation
 
 Download ``AmazonMusicRPC_Setup.exe`` and ``AmazonMusicRPC_Setup.exe.sha256`` from the assets below, verify the checksum, then run the installer. No Python installation is required.
+$upgrade
 
 This installer is not Authenticode signed, so Windows SmartScreen may display a warning. Verify the SHA256 checksum and GitHub build provenance before running it.
 

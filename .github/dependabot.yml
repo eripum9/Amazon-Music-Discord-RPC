@@ -1,7 +1,16 @@
 version: 2
 updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      rust-dependencies:
+        patterns:
+          - "*"
   - package-ecosystem: pip
-    directory: /Windows
+    directory: /legacy/v5/Windows
     schedule:
       interval: weekly
       day: monday

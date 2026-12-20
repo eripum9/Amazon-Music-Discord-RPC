@@ -2,10 +2,25 @@
 
 Use this to review and publish a release draft created by the **Build Draft Release** workflow. Do not upload a locally built installer as an official release.
 
+## Rust v6 Readiness
+
+Use this checklist for a Windows v6.0.0 release. Python v5 Legacy/LTS checks
+remain independent. Checked items record completed work on the named
+development builds; release-commit checks remain unchecked until run and
+recorded for that commit. Published installers and release notes are listed on
+[GitHub Releases](https://github.com/eripum9/Amazon-Music-Discord-RPC/releases).
+
+- [x] Port playback and Discord regression cases for seeks, pauses, repeats, stale metadata, activity clearing and republishing after disconnect.
+- [x] Exercise privacy cancellation, metadata fallback, credential migration, interrupted profile swaps and rejected updates using isolated profiles and synthetic data.
+- [x] Add Windows CI for Rust formatting, locked workspace tests, Clippy and the separate Python-to-Rust credential test. The required `windows-tests` gate depends on both suites.
+- [ ] Confirm both suites passed on the actual release commit. Record the [manual Rust checks](native-windows.md#rust-test-coverage) separately.
+- [x] Historical dev.8 check: failed credential import and interrupted shortcut handoff preserved v5 until retry succeeded. Tested with the v5.1.0 and dev.8 installers in clean Windows Sandbox using synthetic credentials. This is not a v6.0.0 release-commit result.
+- [x] Historical dev.6-to-dev.8 check: upgrade, reinstall with Settings open and uninstall preserved v6 settings and both synthetic scrobbling credentials. Tested without the VC++ redistributable. This is not a v6.0.0 release-commit result.
+
 ## Create The Draft
 
 - Merge the intended release commit into `master`.
-- Confirm `Windows/config.py` and `Windows/installer.iss` contain the same version.
+- Confirm `crates/desktop/Cargo.toml` contains the intended numeric release version, the root lockfile is current, and Amazify's RPC bridge picks up the desktop version on startup.
 - Open **Actions > Build Draft Release > Run workflow** on `master`.
 - Enter the version without the `v` prefix and a one-sentence summary.
 - Wait for every workflow step to pass.
@@ -13,11 +28,11 @@ Use this to review and publish a release draft created by the **Build Draft Rele
 
 ## Required Artifacts
 
-- `Windows/installer_output/AmazonMusicRPC_Setup.exe`
-- `Windows/installer_output/AmazonMusicRPC_Setup.exe.sha256`
+- `target/release/bundle/nsis/AmazonMusicRPC_Setup.exe`
+- `target/release/bundle/nsis/AmazonMusicRPC_Setup.exe.sha256`
 - Release notes with a clear changelog
 - Compatibility note for enhanced metadata and fallback mode
-- Platform-status note that macOS remains an active beta and no macOS artifact is included
+- Platform-status note that macOS remains an active beta with unchanged behavior/build support and no macOS artifact is included
 
 Always upload `AmazonMusicRPC_Setup.exe` and its newly generated `AmazonMusicRPC_Setup.exe.sha256` together. Never reuse a checksum from an earlier build or publish the installer without its matching sidecar.
 
@@ -26,13 +41,11 @@ Always upload `AmazonMusicRPC_Setup.exe` and its newly generated `AmazonMusicRPC
 Confirm the workflow completed all of these checks:
 
 - Version and current `master` validation
-- Hash-locked dependency installation
-- Python compilation, pytest, built-in self-tests, and Ruff safety checks
-- Coverage remained at or above the repository threshold
-- Dependency vulnerability audit
-- Clean PyInstaller and Inno Setup builds with UPX and stripping disabled
-- Packaged Settings and Diagnostics smoke tests
-- Silent installer and uninstaller smoke test
+- Rust formatting, locked workspace tests and Clippy with warnings denied
+- Dependency vulnerability audit and unchanged Cargo lockfile
+- Locked Cargo release build and NSIS packaging with matching executable, installer and checksum metadata
+- Packaged Settings, Diagnostics, picker, drawer and setup wizard smoke tests
+- Silent migration of settings and synthetic credentials, v5 program cleanup, v6 reinstall and uninstall without profile loss
 - Microsoft Defender scan, or an explicit unavailable result
 - CycloneDX SBOM, build manifest, and security report upload
 - GitHub provenance attestations for the installer and checksum

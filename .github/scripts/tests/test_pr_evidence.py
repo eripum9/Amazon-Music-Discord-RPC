@@ -34,7 +34,7 @@ def file(name, status="modified", **extra):
 
 class EvidenceTests(unittest.TestCase):
     def test_valid_paged_runtime_change(self):
-        self.assertEqual([], evidence.validate(event(count=2), [[file("Windows/main.py")], [file("Shared/tests/test_playback.py", "added")]]))
+        self.assertEqual([], evidence.validate(event(count=2), [[file("legacy/v5/Windows/main.py")], [file("Shared/tests/test_playback.py", "added")]]))
 
     def test_empty_template_and_comments_fail(self):
         body = "\n".join(f"## {s}\n<!-- example -->\nTODO" for s in evidence.SECTIONS)
@@ -47,30 +47,39 @@ class EvidenceTests(unittest.TestCase):
             self.assertTrue(evidence.validate(event(body), [file("README.md")]))
 
     def test_runtime_requires_corresponding_non_deleted_test(self):
-        for test in (file("Windows/tests/test_a.py", "removed"), file("Windows/tests/test_a.py", "renamed", previous_filename="old.py"), file("Windows/tests/README.md"), file("MacOS/tests/test_a.py")):
-            self.assertTrue(any("Windows runtime" in e for e in evidence.validate(event(count=2), [file("Windows/main.py"), test])))
-        self.assertTrue(any("Shared runtime" in e for e in evidence.validate(event(count=2), [file("Shared/playback.py"), file("Windows/tests/test_a.py")])))
+        for test in (file("legacy/v5/Windows/tests/test_a.py", "removed"), file("legacy/v5/Windows/tests/test_a.py", "renamed", previous_filename="old.py"), file("legacy/v5/Windows/tests/README.md"), file("MacOS/tests/test_a.py")):
+            self.assertTrue(any("Windows runtime" in e for e in evidence.validate(event(count=2), [file("legacy/v5/Windows/main.py"), test])))
+        self.assertTrue(any("Shared runtime" in e for e in evidence.validate(event(count=2), [file("Shared/playback.py"), file("legacy/v5/Windows/tests/test_a.py")])))
 
     def test_old_renamed_runtime_path_counts(self):
         errors = evidence.validate(event(), [file("docs/old.py", "renamed", previous_filename="MacOS/main.py")])
         self.assertTrue(any("MacOS runtime" in e for e in errors))
+        errors = evidence.validate(event(), [file("legacy/v5/Windows/main.py", "renamed", previous_filename="Windows/main.py")])
+        self.assertTrue(any("Windows runtime" in e for e in errors))
+
+    def test_relocated_windows_test_satisfies_gate(self):
+        files = [file("legacy/v5/Windows/main.py"), file("legacy/v5/Windows/tests/test_main.py")]
+        self.assertEqual([], evidence.validate(event(count=2), files))
 
     def test_na_only_for_non_runtime_with_reason(self):
         body = BODY.replace("Before the change playback failed; after the change it passes.", "N/A: Documentation-only wording change, no runtime behavior changed.")
         self.assertEqual([], evidence.validate(event(body), [file("README.md")]))
-        self.assertTrue(any("Regression" in e for e in evidence.validate(event(body, count=2), [file("Windows/main.py"), file("Windows/tests/test_a.py")])))
+        self.assertTrue(any("Regression" in e for e in evidence.validate(event(body, count=2), [file("legacy/v5/Windows/main.py"), file("legacy/v5/Windows/tests/test_a.py")])))
         self.assertTrue(any("Regression" in e for e in evidence.validate(event(body), [file(".github/scripts/check.py")])))
         self.assertTrue(any("Regression" in e for e in evidence.validate(event(body.replace("Documentation-only wording change, no runtime behavior changed.", "TODO")), [file("README.md")])))
 
     def test_dependabot_exception_is_narrow(self):
         bot = event("", "dependabot[bot]")
-        self.assertEqual([], evidence.validate(bot, [file("Windows/requirements-dev.txt")]))
-        for files in ([file("Windows/main.py")], [file(".github/workflows/test.yml")], [file("requirements.txt", "renamed", previous_filename="Windows/main.py")]):
+        self.assertEqual([], evidence.validate(event("", "dependabot[bot]", 2), [file("Cargo.lock"), file("crates/desktop/Cargo.toml")]))
+        for path in ("crates/desktop/build.rs", ".cargo/config.toml", "unrelated/Cargo.toml"):
+            self.assertTrue(evidence.validate(bot, [file(path)]))
+        self.assertEqual([], evidence.validate(bot, [file("legacy/v5/Windows/requirements-dev.txt")]))
+        for files in ([file("legacy/v5/Windows/main.py")], [file(".github/workflows/test.yml")], [file("requirements.txt", "renamed", previous_filename="legacy/v5/Windows/main.py")]):
             self.assertTrue(evidence.validate(bot, files))
-        self.assertTrue(evidence.validate(event("", "another[bot]"), [file("Windows/requirements.txt")]))
+        self.assertTrue(evidence.validate(event("", "another[bot]"), [file("legacy/v5/Windows/requirements.txt")]))
 
     def test_invalid_files_fail_closed(self):
-        for files in ([], {}, [{"filename": "Windows/main.py"}], [file("new.py", "renamed")]):
+        for files in ([], {}, [{"filename": "legacy/v5/Windows/main.py"}], [file("new.py", "renamed")]):
             with self.assertRaises(ValueError):
                 evidence.validate(event(), files)
 

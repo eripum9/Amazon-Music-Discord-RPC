@@ -27,8 +27,8 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from Windows.qt_tray_ui import QtTrayController
-from Windows.structured_logging import StructuredLogTee, rotate_logs
+from legacy.v5.Windows.qt_tray_ui import QtTrayController
+from legacy.v5.Windows.structured_logging import StructuredLogTee, rotate_logs
 
 
 class _CommandBridge(QObject):
@@ -40,7 +40,7 @@ def _icon_path():
         root = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
         candidates = (root / "icon.png", root / "Resources" / "icon.png")
     else:
-        candidates = (Path(__file__).resolve().parent.parent / "Windows" / "icon.png",)
+        candidates = (Path(__file__).resolve().parent.parent / "legacy/v5/Windows/icon.png",)
     return str(next((path for path in candidates if path.is_file()), candidates[0]))
 
 

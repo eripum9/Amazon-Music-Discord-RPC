@@ -25,16 +25,19 @@ Do not post Last.fm session keys, ListenBrainz tokens, Discord tokens, config fi
 
 ## Branches
 
-- `master` contains the stable Windows release and the active macOS beta.
+- `master` is the release branch. Native Rust/Slint v6.0.0 is the primary Windows version. Python v5 is Legacy/LTS and remains independently buildable without Rust or Node.js. macOS remains an active beta; its behavior and build support are unchanged.
 - `fix/*` branches are for focused issue fixes.
 - `beta/*` branches are for experimental work that is not ready to merge into `master`.
 - Android support is discontinued and Linux remains out of scope.
 
-## Windows Development
+## Python v5 Windows Development
+
+The legacy Python implementation remains independently buildable from `legacy/v5/` without Rust or Node.js. From the repository root:
 
 Install dependencies:
 
 ```powershell
+Set-Location legacy/v5
 pip install -r Windows\requirements.txt
 pip install -r Windows\requirements-dev.txt
 ```
@@ -45,7 +48,7 @@ Run from source:
 python Windows\main.py
 ```
 
-Python 3.12.10 is the official CI and release baseline. A root `.venv` can be created with `uv venv --python 3.12.10 --seed .venv`; it is ignored by Git.
+Python 3.12.10 is the Python CI baseline. A root `.venv` can be created with `uv venv --python 3.12.10 --seed .venv`; it is ignored by Git.
 
 Run checks:
 
@@ -61,12 +64,25 @@ git diff --check
 Build:
 
 ```powershell
-Windows\build.bat
+.\Windows\build.bat
 ```
+
+## Native Windows v6.0.0
+
+The Rust workspace is at the repository root. Use x64 Windows with the pinned Rust toolchain and required Windows build tools:
+
+```powershell
+cargo fmt --all -- --check
+cargo test --locked --workspace
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo run --release --locked -p amazon-music-rpc-v6 -- --preview --settings
+```
+
+Packaging and additional acceptance notes are in [docs/native-windows.md](docs/native-windows.md). Keep v5 and v6 checks separate; both are required by Windows CI.
 
 ## macOS Beta Development
 
-The macOS implementation is maintained on `master` as an active beta; do not describe it as a published stable or notarized release. Install and run it from the repository root:
+The macOS implementation remains an active beta; do not describe it as a published stable or notarized release. Its existing implementation and build support are unchanged by Windows v6. Install and run it from the repository root:
 
 ```bash
 git checkout master
@@ -140,7 +156,7 @@ and external services. Never use a developer's actual tokens or settings.
 Run the dedicated Windows gate with:
 
 ```powershell
-python -m pytest Windows/tests/integration -q
+python -m pytest legacy/v5/Windows/tests/integration -q
 ```
 
 Keep suitable platform-neutral tests in `Shared/tests` and native macOS

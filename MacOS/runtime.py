@@ -38,25 +38,25 @@ PAUSE_ICON_URL = (
 
 
 def _shared_discord_factory(client_id):
-    from Windows.discord_rpc import DiscordRPC
+    from legacy.v5.Windows.discord_rpc import DiscordRPC
 
     return DiscordRPC(client_id)
 
 
 def _shared_lastfm_factory(api_key, api_secret, session_key, privacy_enabled=False):
-    from Windows.lastfm import LastFMScrobbler
+    from legacy.v5.Windows.lastfm import LastFMScrobbler
 
     return LastFMScrobbler(api_key, api_secret, session_key, privacy_enabled)
 
 
 def _shared_listenbrainz_factory(token, privacy_enabled=False):
-    from Windows.listenbrainz_scrobbler import ListenBrainzScrobbler
+    from legacy.v5.Windows.listenbrainz_scrobbler import ListenBrainzScrobbler
 
     return ListenBrainzScrobbler(token, privacy_enabled)
 
 
 def _shared_art_lookup(title, artist, *, deezer_enabled=True, itunes_enabled=True):
-    from Windows.album_art import get_album_art
+    from legacy.v5.Windows.album_art import get_album_art
 
     return get_album_art(
         title,
@@ -90,7 +90,7 @@ def _running_process_names():
 
 def _record_network_event(service, operation, status, detail=""):
     try:
-        from Windows.network_audit import record_network_event
+        from legacy.v5.Windows.network_audit import record_network_event
 
         record_network_event(service, operation, status, detail, config.CONFIG_DIR)
     except Exception:
