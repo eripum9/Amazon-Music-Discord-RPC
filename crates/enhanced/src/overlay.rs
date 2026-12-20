@@ -147,6 +147,15 @@ mod tests {
     }
 
     #[test]
+    fn overlay_scripts_support_amazon_music_952() {
+        for script in [expression(&json!({})), plugin_expression(&json!({}))] {
+            assert!(!script.contains("?."));
+            assert!(!script.contains("replaceChildren"));
+            assert!(!script.contains(".getAnimations("));
+        }
+    }
+
+    #[test]
     fn plugin_status_is_versioned_and_redacted() {
         let script = plugin_expression(
             &json!({"version":"6.0.0-dev.1","private":true,"track":{"status":"playing","title":"private-title"}}),
