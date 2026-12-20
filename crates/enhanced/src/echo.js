@@ -3,7 +3,7 @@ function (button, state, svg) {
   if (!button) return;
   let host = button.querySelector(':scope > [data-amrpc-echo]');
   if (!state) {
-    host?.__echoRemove?.();
+    if (host && typeof host.__echoRemove === 'function') host.__echoRemove();
     return;
   }
   if (!host) {
@@ -46,8 +46,12 @@ function (button, state, svg) {
     const leave = () => host.removeAttribute('data-hover');
     button.addEventListener('mouseenter',enter);
     button.addEventListener('mouseleave',leave);
-    if (original) original.replaceWith(host);
-    else button.prepend(host);
+    if (original) {
+      original.replaceWith(host);
+      // Signal Studio copies innerHTML, not shadow roots. Keep a light DOM
+      // fallback for that copy; the original renders only the animated SVG.
+      host.appendChild(original);
+    } else button.prepend(host);
     host.__echoRemove = () => {
       clearTimeout(host.__echoExpiry);
       button.removeEventListener('mouseenter',enter);
@@ -61,18 +65,35 @@ function (button, state, svg) {
   const old = host.dataset.mode;
   const reduced = !state.animate;
   host.toggleAttribute('data-static', reduced);
-  if (reduced) host.shadowRoot.getAnimations().forEach(animation => animation.cancel());
+  // Amazon Music 9.5.2 has animate(), but no getAnimations(). Track only our effects.
+  const play = (node, frames, options) => {
+    if (typeof node.animate !== 'function') return;
+    try {
+      if (node.__echoAnimation) node.__echoAnimation.cancel();
+      node.__echoAnimation = node.animate(frames, options);
+    } catch (_) {
+      // Unsupported keyframes must not interrupt status updates.
+      node.__echoAnimation = null;
+    }
+  };
   const part = id => host.shadowRoot.getElementById(id);
+  if (reduced) {
+    for (const el of [part('note'),part('smile'),part('hop')]) {
+      if (el.__echoAnimation) el.__echoAnimation.cancel();
+    }
+  }
   if (!reduced && old === 'playing' && state.mode !== old) {
     for (const el of [part('note'),part('smile')]) {
-      el.animate([{transform:getComputedStyle(el).transform},{transform:'none'}],{duration:280,easing:'ease-out'});
+      const transform = getComputedStyle(el).transform;
+      if (transform && transform !== 'none') {
+        play(el,[{transform},{transform:'none'}],{duration:280,easing:'ease-out'});
+      }
     }
   }
   if (!reduced && state.mode === 'playing' && (old === 'playing' || old === 'paused') &&
       host.dataset.beat !== String(state.beat)) {
     const hop = part('hop');
-    hop.getAnimations().forEach(a => a.cancel());
-    hop.animate([{transform:'none'},{transform:'scale(1.05,.91)',offset:.18},
+    play(hop,[{transform:'none'},{transform:'scale(1.05,.91)',offset:.18},
       {transform:'translateY(-28px) rotate(7deg)',offset:.48},
       {transform:'scale(1.03,.96)',offset:.75},{transform:'none'}],{duration:520,easing:'ease-in-out'});
   }

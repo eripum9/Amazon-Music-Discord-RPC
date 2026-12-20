@@ -22,10 +22,11 @@ For bugs, include:
 - Diagnostics export or copied diagnostics text with secrets removed
 
 Do not post Last.fm session keys, ListenBrainz tokens, Discord tokens, config files with secrets, or screenshots with private account details.
+For sensitive vulnerability reports, see [SECURITY.md](SECURITY.md) for private reporting instructions.
 
 ## Branches
 
-- `master` is the release branch. Native Rust/Slint v6.0.0 is the primary Windows version. Python v5 is Legacy/LTS and remains independently buildable without Rust or Node.js. macOS remains an active beta; its behavior and build support are unchanged.
+- `master` is the release branch. Native Rust/Slint v6.0.1 is the primary Windows version. Python v5 is Legacy/LTS and remains independently buildable without Rust or Node.js. macOS remains an active beta; its behavior and build support are unchanged.
 - `fix/*` branches are for focused issue fixes.
 - `beta/*` branches are for experimental work that is not ready to merge into `master`.
 - Android support is discontinued and Linux remains out of scope.
@@ -67,7 +68,7 @@ Build:
 .\Windows\build.bat
 ```
 
-## Native Windows v6.0.0
+## Native Windows v6.0.1
 
 The Rust workspace is at the repository root. Use x64 Windows with the pinned Rust toolchain and required Windows build tools:
 

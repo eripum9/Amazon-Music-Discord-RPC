@@ -91,6 +91,8 @@ New-Item -ItemType Directory -Path $oldProfile, $oldInstall, $plugin -Force | Ou
 $oldConfig = Join-Path $oldProfile 'config.json'
 '{"privacy_private_session":true,"show_paused":true,"listenbrainz_token":"synthetic-ci-token"}' | Set-Content -LiteralPath $oldConfig -Encoding utf8NoBOM
 $oldConfigHash = (Get-FileHash -LiteralPath $oldConfig -Algorithm SHA256).Hash
+$oldSentinel = Join-Path $oldProfile 'unrelated-profile-data.txt'
+'keep v5 profile data' | Set-Content -LiteralPath $oldSentinel -Encoding utf8NoBOM
 $pluginFile = Join-Path $plugin 'fixture.txt'
 'synthetic plugin' | Set-Content -LiteralPath $pluginFile -Encoding utf8NoBOM
 foreach ($name in @('AmazonMusicRPC.exe', 'unins000.exe', 'unins000.dat', 'icon.ico')) {
@@ -132,7 +134,38 @@ $secretFile = Join-Path $profile 'secret-v6-listenbrainz_token.bin'
 $changed = [Security.Cryptography.ProtectedData]::Protect(
     [Text.Encoding]::UTF8.GetBytes('changed-ci-token'), $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
 [IO.File]::WriteAllBytes($secretFile, $changed)
+$v6Sentinel = Join-Path $profile 'unrelated-profile-data.txt'
+'keep v6 profile data' | Set-Content -LiteralPath $v6Sentinel -Encoding utf8NoBOM
+# Simulate reinstalling the standard v5 release after its first retirement.
+New-Item -ItemType Directory -Path $oldInstall -Force | Out-Null
+foreach ($name in @('AmazonMusicRPC.exe', 'unins000.exe', 'unins000.dat', 'icon.ico')) {
+    [IO.File]::WriteAllText((Join-Path $oldInstall $name), 'synthetic reinstalled fixture')
+}
+New-Item -Path $registryPath -Force | Out-Null
+@{
+    DisplayName = 'Amazon Music RPC'; Publisher = 'PumpgunStudios'; DisplayVersion = '5.1.0'
+    InstallLocation = $oldInstall; 'Inno Setup: App Path' = $oldInstall
+    UninstallString = '"' + (Join-Path $oldInstall 'unins000.exe') + '"'
+}.GetEnumerator() | ForEach-Object { New-ItemProperty -Path $registryPath -Name $_.Key -Value $_.Value -PropertyType String | Out-Null }
+$runPath = "HKCU:\$runKey"
+$v5Startup = '"' + (Join-Path $oldInstall 'AmazonMusicRPC.exe') + '" --startup'
+$v6Startup = '"' + $exe + '" --startup'
+New-ItemProperty -Path $runPath -Name 'AmazonMusicRPC' -Value $v5Startup -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $runPath -Name 'AmazonMusicRPCv6' -Value $v6Startup -PropertyType String -Force | Out-Null
 Invoke-Setup @('/S', '/MIGRATEV5')
+Assert (-not (Test-Path -LiteralPath $registryPath)) 'Reinstalled v5 registration remains.'
+foreach ($name in @('AmazonMusicRPC.exe', 'unins000.exe', 'unins000.dat', 'icon.ico')) {
+    Assert (-not (Test-Path -LiteralPath (Join-Path $oldInstall $name))) 'A reinstalled v5 program file remains.'
+}
+$runValues = Get-Item -LiteralPath $runPath
+Assert ($null -eq $runValues.GetValue('AmazonMusicRPC', $null)) 'Reinstalled v5 startup remains.'
+Assert ($runValues.GetValue('AmazonMusicRPCv6', $null) -ceq $v6Startup) 'v6 startup changed.'
+Assert ((Get-FileHash -LiteralPath $oldConfig -Algorithm SHA256).Hash -ceq $oldConfigHash) 'Reinstallation changed the v5 profile.'
+Assert ((Get-Content -LiteralPath $oldSentinel -Raw).Trim() -ceq 'keep v5 profile data') 'Reinstallation changed other v5 profile data.'
+Assert ((Get-Content -LiteralPath $v6Sentinel -Raw).Trim() -ceq 'keep v6 profile data') 'Reinstallation changed other v6 profile data.'
+Assert ((Get-Content -LiteralPath $pluginFile -Raw).Trim() -ceq 'synthetic plugin') 'Reinstallation changed the plugin.'
+Assert (Test-Path -LiteralPath (Join-Path $profile 'migrated-v5') -PathType Leaf) 'Migration marker missing.'
+Assert (Test-Path -LiteralPath (Join-Path $profile 'retired-v5') -PathType Leaf) 'Retirement marker missing.'
 $config = Get-Content -LiteralPath $v6Config -Raw | ConvertFrom-Json
 Assert ($config.show_paused -eq $false) 'Reinstallation overwrote v6 settings.'
 $plaintext = [Security.Cryptography.ProtectedData]::Unprotect(

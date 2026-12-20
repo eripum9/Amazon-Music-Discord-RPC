@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Native Rust/Slint v6.0.0 is the primary Windows version. Python v5 is Legacy/LTS, independently buildable without Rust or Node.js, and receives only security fixes, necessary dependency updates, and fixes for bugs that break builds or core functionality. Find available Windows installers and their release status on [GitHub Releases](https://github.com/eripum9/Amazon-Music-Discord-RPC/releases). macOS remains an active beta with unchanged behavior and build support.
+Native Rust/Slint v6.0.1 is the primary Windows version. Python v5 is Legacy/LTS, independently buildable without Rust or Node.js, and receives only security fixes, necessary dependency updates, and fixes for bugs that break builds or core functionality. Find available Windows installers and their release status on [GitHub Releases](https://github.com/eripum9/Amazon-Music-Discord-RPC/releases). macOS remains an active beta with unchanged behavior and build support.
 
 ## Reporting a Vulnerability
 
@@ -105,7 +105,7 @@ process already running as the same local user may be able to discover and use
 it while enhanced metadata is active. Binding to loopback prevents access from
 another device; it does not isolate same-user software.
 
-When Amazify integration is present, its localhost bridge requires a per-user random token and accepts browser requests only from exact supported Amazon Music origins. Uninstall removes only the Amazon Music RPC integration files and token.
+Windows v6 restores its read-only RPC status plugin in an existing Amazify profile unless explicitly disabled. It sends a limited status summary through the verified metadata session, not credentials or song titles. The bundled plugin makes no network requests and cannot change native settings. Only the legacy v5 integration uses a token-protected localhost bridge.
 
 To stop Amazon Music RPC from attaching, open Settings and turn off **Enhanced
 Amazon metadata**. On macOS, that checkbox cannot remove a listener already

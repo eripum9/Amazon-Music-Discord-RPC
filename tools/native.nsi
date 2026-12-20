@@ -178,7 +178,6 @@ FunctionEnd
 Function RetireMigratedV5
   IfFileExists "${V6_PROFILE}\migrated-v5" 0 done
   IfFileExists "${V6_PROFILE}\startup-v5.pending" done
-  IfFileExists "${V6_PROFILE}\retired-v5" done
   ReadRegStr $0 HKCU "${V5_KEY}" "DisplayName"
   StrCmp $0 "${PRODUCT}" 0 done
   DetailPrint "Checking and removing the migrated Python v5 installation..."
@@ -190,7 +189,7 @@ Function RetireMigratedV5
     StrCmp $0 11 incomplete failed
   incomplete:
     DetailPrint "Kept v5: profile or startup transfer could not be verified."
-    MessageBox MB_OK|MB_ICONINFORMATION "Kept v5. Check the migrated v6 profile and make sure v5 is not enabled at Windows sign-in before trying again." /SD IDOK
+    MessageBox MB_OK|MB_ICONINFORMATION "Kept v5. Check the migrated v6 profile and the v5 Windows sign-in entry before trying again." /SD IDOK
     Goto done
   failed:
     DetailPrint "Could not finish removing v5. Run setup again to retry."
