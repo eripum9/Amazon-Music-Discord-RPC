@@ -22,6 +22,7 @@ For bugs, include:
 - Diagnostics export or copied diagnostics text with secrets removed
 
 Do not post Last.fm session keys, ListenBrainz tokens, Discord tokens, config files with secrets, or screenshots with private account details.
+For sensitive vulnerability reports, see [SECURITY.md](SECURITY.md) for private reporting instructions.
 
 ## Branches
 
