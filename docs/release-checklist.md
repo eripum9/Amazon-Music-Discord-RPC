@@ -4,7 +4,7 @@ Use this to review and publish a release draft created by the **Build Draft Rele
 
 ## Rust v6 Readiness
 
-Use this checklist for a Windows v6.0.0 release. Python v5 Legacy/LTS checks
+Use this checklist for a Windows v6.0.1 release. Python v5 Legacy/LTS checks
 remain independent. Checked items record completed work on the named
 development builds; release-commit checks remain unchecked until run and
 recorded for that commit. Published installers and release notes are listed on

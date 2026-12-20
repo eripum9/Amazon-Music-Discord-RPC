@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Native Rust/Slint v6.0.0 is the primary Windows version. Python v5 is Legacy/LTS, independently buildable without Rust or Node.js, and receives only security fixes, necessary dependency updates, and fixes for bugs that break builds or core functionality. Find available Windows installers and their release status on [GitHub Releases](https://github.com/eripum9/Amazon-Music-Discord-RPC/releases). macOS remains an active beta with unchanged behavior and build support.
+Native Rust/Slint v6.0.1 is the primary Windows version. Python v5 is Legacy/LTS, independently buildable without Rust or Node.js, and receives only security fixes, necessary dependency updates, and fixes for bugs that break builds or core functionality. Find available Windows installers and their release status on [GitHub Releases](https://github.com/eripum9/Amazon-Music-Discord-RPC/releases). macOS remains an active beta with unchanged behavior and build support.
 
 ## Reporting a Vulnerability
 

@@ -13,7 +13,7 @@ return (() => {
   button.classList.add("amrpc-amazify-button");
   button.title = "Amazon Music RPC";
   button.setAttribute("aria-label", "Amazon Music RPC");
-  button.replaceChildren();
+  button.textContent = "";
   if (iconUrl) {
     const icon = document.createElement("img");
     icon.src = iconUrl;
@@ -81,7 +81,7 @@ return (() => {
       ["Source", data.source || "Waiting", data.source === "Playing" ? "ok" : "warn"],
       ["Privacy", data.presence || "Hidden", data.presence === "Private" ? "warn" : "muted"]
     ];
-    panel.replaceChildren();
+    panel.textContent = "";
     const head = document.createElement("div");
     head.className = "amrpc-menu-head";
     const heading = document.createElement("div");

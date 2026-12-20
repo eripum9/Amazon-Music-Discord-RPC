@@ -49,7 +49,7 @@ function (data, echo) {
     host.__amrpcAnchor = anchor;
     host.__amrpcMain = main;
     host.dataset.readyPolls = '0';
-    host.shadowRoot.replaceChildren();
+    host.shadowRoot.textContent = '';
   }
   const polls = Math.min(3, Number(host.dataset.readyPolls || 0) + 1);
   host.dataset.readyPolls = String(polls);
