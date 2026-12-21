@@ -5,10 +5,10 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-base64 = "0.22"
+base64 = "0.23"
 ring = "0.17"
 serde_json.workspace = true
 tempfile = "3"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Security_Credentials"] }
+windows-sys = { version = "0.101", features = ["Win32_Security_Credentials"] }
