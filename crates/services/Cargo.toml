@@ -9,4 +9,4 @@ amrpc-core = { path = "../core" }
 serde_json.workspace = true
 tokio.workspace = true
 reqwest.workspace = true
-md-5 = "0.10"
+md-5 = "0.11"

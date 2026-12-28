@@ -1,25 +1,22 @@
 # MIT License - Copyright (c) 2026 eripum9
 
+from types import SimpleNamespace
+
 import pytest
 
 import release_artifact
 
 
-@pytest.mark.parametrize("version", ["12.3.0", "13.0.0"])
-def test_embedded_pillow_version_finds_semantic_version(monkeypatch, version):
-    monkeypatch.setattr(
-        release_artifact,
-        "embedded_module_constants",
-        lambda executable, module_name: (0, ("annotations",), version, None),
+@pytest.mark.parametrize("modules, files, expected", [
+    (["PIL"], [], True),
+    (["PIL.Image"], [], True),
+    ([], [r"PIL\_imaging.pyd"], True),
+    ([], ["PIL/_imagingmath.pyd"], True),
+    (["PySide6.QtGui", "PILother"], ["icon.png"], False),
+])
+def test_detects_pillow_in_python_archive_or_bundled_files(modules, files, expected):
+    archive = SimpleNamespace(
+        toc=files,
+        open_embedded_archive=lambda name: SimpleNamespace(toc=modules),
     )
-    assert release_artifact.embedded_pillow_version("app.exe") == version
-
-
-def test_embedded_pillow_version_rejects_missing_version(monkeypatch):
-    monkeypatch.setattr(
-        release_artifact,
-        "embedded_module_constants",
-        lambda executable, module_name: (None, "development"),
-    )
-    with pytest.raises(ValueError, match="could not be determined"):
-        release_artifact.embedded_pillow_version("app.exe")
+    assert release_artifact.contains_pillow(archive) is expected

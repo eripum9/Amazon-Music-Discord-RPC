@@ -269,15 +269,10 @@ fn manifest_exe(xml: &str) -> Option<String> {
     let mut reader = Reader::from_str(xml);
     loop {
         match reader.read_event().ok()? {
-            Event::Start(tag) | Event::Empty(tag)
-                if tag.local_name().as_ref() == b"Application" =>
-            {
+            Event::Start(tag) | Event::Empty(tag) if tag.local_name().as_ref() == "Application" => {
                 let attr = tag.try_get_attribute("Executable").ok()??;
                 let exe = attr
-                    .decoded_and_normalized_value(
-                        quick_xml::XmlVersion::Implicit1_0,
-                        reader.decoder(),
-                    )
+                    .normalized_value(quick_xml::XmlVersion::Implicit1_0)
                     .ok()?
                     .replace('/', "\\");
                 if executable(&format!("C:\\{exe}")) {
@@ -464,11 +459,16 @@ mod tests {
             r"\\host\Amazon Music.exe",
             r"app\Amazon Music Helper.exe",
             r"app\..\Amazon Music.exe",
+            r"app/&#46;&#46;/Amazon Music.exe",
         ] {
             assert!(manifest_exe(&format!(r#"<Application Executable="{bad}"/>"#)).is_none());
         }
         assert_eq!(
             manifest_exe(r#"<Application Executable="app\Amazon Music.exe"/>"#).as_deref(),
+            Some(r"app\Amazon Music.exe")
+        );
+        assert_eq!(
+            manifest_exe(r#"<m:Application xmlns:m="urn:test" Executable="app/Amazon&#32;Music.exe"></m:Application>"#).as_deref(),
             Some(r"app\Amazon Music.exe")
         );
     }
