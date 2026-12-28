@@ -93,7 +93,7 @@ fn selected(manager: &Manager) -> windows::core::Result<Option<Session>> {
         let Ok(source) = session.SourceAppUserModelId() else {
             continue;
         };
-        let candidate = session_priority(&source.to_string());
+        let candidate = session_priority(&source.to_string_lossy());
         if candidate > priority {
             priority = candidate;
             best = Some(session);
@@ -107,7 +107,7 @@ fn selected(manager: &Manager) -> windows::core::Result<Option<Session>> {
 
 async fn read(session: &Session) -> windows::core::Result<Option<Track>> {
     let info = session.TryGetMediaPropertiesAsync()?.await?;
-    let title = strip_explicit(&info.Title()?.to_string());
+    let title = strip_explicit(&info.Title()?.to_string_lossy());
     if title.is_empty() {
         return Ok(None);
     }
@@ -119,16 +119,16 @@ async fn read(session: &Session) -> windows::core::Result<Option<Track>> {
     };
     let t = session.GetTimelineProperties()?;
     let (position, duration) = timeline(
-        t.Position()?.Duration,
-        t.StartTime()?.Duration,
-        t.EndTime()?.Duration,
-        t.MinSeekTime()?.Duration,
-        t.MaxSeekTime()?.Duration,
+        t.Position()?.duration,
+        t.StartTime()?.duration,
+        t.EndTime()?.duration,
+        t.MinSeekTime()?.duration,
+        t.MaxSeekTime()?.duration,
     );
     Ok(Some(Track {
         title,
-        artist: info.Artist()?.to_string().trim().to_owned(),
-        album: info.AlbumTitle()?.to_string().trim().to_owned(),
+        artist: info.Artist()?.to_string_lossy().trim().to_owned(),
+        album: info.AlbumTitle()?.to_string_lossy().trim().to_owned(),
         status: status.into(),
         position,
         duration,
@@ -154,7 +154,7 @@ async fn notification() -> windows::core::Result<Option<(String, String, String)
             continue;
         };
         let result = (|| -> windows::core::Result<Option<_>> {
-            let source = item.AppInfo()?.AppUserModelId()?.to_string();
+            let source = item.AppInfo()?.AppUserModelId()?.to_string_lossy();
             if session_priority(&source) == 0 {
                 return Ok(None);
             }
@@ -173,9 +173,9 @@ async fn notification() -> windows::core::Result<Option<(String, String, String)
                 return Ok(None);
             }
             Ok(Some((
-                texts.GetAt(0)?.Text()?.to_string(),
-                texts.GetAt(1)?.Text()?.to_string(),
-                texts.GetAt(2)?.Text()?.to_string(),
+                texts.GetAt(0)?.Text()?.to_string_lossy(),
+                texts.GetAt(1)?.Text()?.to_string_lossy(),
+                texts.GetAt(2)?.Text()?.to_string_lossy(),
             )))
         })();
         if let Ok(Some(value)) = result {

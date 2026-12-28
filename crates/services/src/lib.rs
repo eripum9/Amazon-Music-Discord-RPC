@@ -143,7 +143,10 @@ fn lastfm_sign(params: &BTreeMap<String, String>, secret: &str) -> String {
         input.push_str(value);
     }
     input.push_str(secret);
-    format!("{:x}", Md5::digest(input.as_bytes()))
+    Md5::digest(input.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 async fn lastfm_call(mut params: BTreeMap<String, String>, secret: &str) -> Result<Value, String> {
