@@ -1,9 +1,8 @@
 # MIT License - Copyright (c) 2026 eripum9
 
-import io
-
 import pytest
-from PIL import Image
+from PySide6.QtCore import QBuffer, QIODevice, QSize
+from PySide6.QtGui import QImage
 
 import safe_image
 
@@ -28,9 +27,12 @@ class FakeResponse:
 
 
 def _image_bytes(image_format="PNG", size=(16, 16)):
-    output = io.BytesIO()
-    Image.new("RGB", size, "red").save(output, format=image_format)
-    return output.getvalue()
+    output = QBuffer()
+    output.open(QIODevice.OpenModeFlag.WriteOnly)
+    image = QImage(*size, QImage.Format.Format_RGB32)
+    image.fill(0xFFFF0000)
+    assert image.save(output, image_format)
+    return bytes(output.data())
 
 
 def test_thumbnail_download_revalidates_redirect_and_limits_bytes():
@@ -64,13 +66,21 @@ def test_thumbnail_download_revalidates_redirect_and_limits_bytes():
         )
 
 
-def test_thumbnail_decoder_restricts_format_dimensions_and_pixels(monkeypatch):
-    decoded = safe_image.decode_thumbnail(_image_bytes("PNG", (32, 24)), 12)
-    assert decoded.size == (12, 12)
-    assert decoded.mode == "RGBA"
+@pytest.mark.parametrize("image_format", ["PNG", "JPEG", "WEBP"])
+def test_thumbnail_decoder_returns_rgba(image_format):
+    decoded = safe_image.decode_thumbnail(_image_bytes(image_format, (32, 24)), 12)
+    assert decoded.size() == QSize(12, 12)
+    assert decoded.format() == QImage.Format.Format_RGBA8888
+    assert decoded.pixelColor(0, 0).red() > 240
 
+
+def test_thumbnail_decoder_restricts_format_dimensions_and_pixels(monkeypatch):
     with pytest.raises(ValueError, match="format"):
-        safe_image.decode_thumbnail(_image_bytes("GIF"), 12)
+        safe_image.decode_thumbnail(_image_bytes("BMP"), 12)
+    with pytest.raises(ValueError, match="format"):
+        safe_image.decode_thumbnail(b"II*\x00", 12)
+    with pytest.raises(ValueError, match="download limit"):
+        safe_image.decode_thumbnail(b"x" * (safe_image.MAX_THUMBNAIL_BYTES + 1), 12)
 
     monkeypatch.setattr(safe_image, "MAX_THUMBNAIL_DIMENSION", 20)
     with pytest.raises(ValueError, match="dimensions"):

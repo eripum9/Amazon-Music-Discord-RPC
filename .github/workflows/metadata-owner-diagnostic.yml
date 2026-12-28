@@ -83,7 +83,7 @@ jobs:
             installer = $installerName
             sha256 = $hash
           } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $outputDir 'build-info.json') -Encoding utf8NoBOM
-          python legacy/v5/Windows/release_smoke.py --installer $installer --executable legacy/v5/Windows/dist/AmazonMusicRPC.exe --expected-pillow 13.0.0
+          python legacy/v5/Windows/release_smoke.py --installer $installer --executable legacy/v5/Windows/dist/AmazonMusicRPC.exe
           if ($LASTEXITCODE -ne 0) {
             throw 'Diagnostic artifact smoke check failed.'
           }
