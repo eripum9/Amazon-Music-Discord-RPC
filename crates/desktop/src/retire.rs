@@ -341,7 +341,7 @@ fn remove_installation(install: &Path, links: &[(PathBuf, PathBuf, &str)]) -> Re
             owned.push(file);
         }
     }
-    let delete = FILE_DISPOSITION_INFO { DeleteFile: true };
+    let delete = FILE_DISPOSITION_INFO { DeleteFile: 1 };
     for file in owned {
         unsafe {
             SetFileInformationByHandle(

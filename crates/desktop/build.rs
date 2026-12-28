@@ -8,6 +8,7 @@ fn main() {
     let tree = usvg::Tree::from_data(
         include_bytes!("../../assets/echo.svg"),
         &usvg::Options::default(),
+        &usvg::Resolvers::default(),
     )
     .unwrap();
     let icon = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("echo.ico");

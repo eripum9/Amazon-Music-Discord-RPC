@@ -1,7 +1,7 @@
 // MIT License - Copyright (c) 2026 eripum9
 use resvg::{
     tiny_skia::{FillRule, Paint, Path, PathBuilder, PixmapMut, Transform},
-    usvg::{Node, Options, Tree},
+    usvg::{Node, Options, Resolvers, Tree},
 };
 use slint::{Image, SharedPixelBuffer};
 use std::sync::LazyLock;
@@ -10,6 +10,7 @@ static SVG: LazyLock<Tree> = LazyLock::new(|| {
     Tree::from_data(
         include_bytes!("../../../../assets/echo.svg"),
         &Options::default(),
+        &Resolvers::default(),
     )
     .unwrap()
 });
