@@ -1,10 +1,10 @@
 # MIT License - Copyright (c) 2026 eripum9
 
-import io
 from urllib.parse import urljoin, urlparse
 
 import requests
-from PIL import Image
+from PySide6.QtCore import QBuffer, QIODevice, Qt
+from PySide6.QtGui import QImage, QImageReader
 
 from amazon_domains import AMAZON_IMAGE_HOSTS
 
@@ -13,7 +13,6 @@ MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024
 MAX_THUMBNAIL_DIMENSION = 4096
 MAX_THUMBNAIL_PIXELS = 12_000_000
 MAX_THUMBNAIL_REDIRECTS = 3
-ALLOWED_THUMBNAIL_FORMATS = frozenset({"JPEG", "PNG", "WEBP"})
 ALLOWED_THUMBNAIL_CONTENT_TYPES = frozenset({"image/jpeg", "image/png", "image/webp"})
 ALLOWED_THUMBNAIL_HOSTS = frozenset(
     {
@@ -97,17 +96,37 @@ def download_thumbnail(url, requester=requests.get):
 
 
 def decode_thumbnail(payload, size):
-    with Image.open(io.BytesIO(payload)) as image:
-        image_format = str(image.format or "").upper()
-        width, height = image.size
-        if image_format not in ALLOWED_THUMBNAIL_FORMATS:
-            raise ValueError("Thumbnail image format is not allowed")
-        if width < 1 or height < 1 or width > MAX_THUMBNAIL_DIMENSION or height > MAX_THUMBNAIL_DIMENSION:
-            raise ValueError("Thumbnail dimensions are not allowed")
-        if width * height > MAX_THUMBNAIL_PIXELS:
-            raise ValueError("Thumbnail decoded pixel count is too large")
-        image.load()
-        return image.convert("RGBA").resize((int(size), int(size)), Image.Resampling.LANCZOS)
+    if len(payload) > MAX_THUMBNAIL_BYTES:
+        raise ValueError("Thumbnail exceeds the download limit")
+    # Select a decoder before probing so Qt never tries unrelated image plugins.
+    if payload.startswith(b"\x89PNG\r\n\x1a\n"):
+        image_format = b"png"
+    elif payload.startswith(b"\xff\xd8\xff"):
+        image_format = b"jpeg"
+    elif payload.startswith(b"RIFF") and payload[8:12] == b"WEBP":
+        image_format = b"webp"
+    else:
+        raise ValueError("Thumbnail image format is not allowed")
+    buffer = QBuffer()
+    buffer.setData(payload)
+    buffer.open(QIODevice.OpenModeFlag.ReadOnly)
+    reader = QImageReader(buffer, image_format)
+    reader.setAutoDetectImageFormat(False)
+    dimensions = reader.size()
+    width, height = dimensions.width(), dimensions.height()
+    if not (1 <= width <= MAX_THUMBNAIL_DIMENSION and 1 <= height <= MAX_THUMBNAIL_DIMENSION):
+        raise ValueError("Thumbnail dimensions are not allowed")
+    if width * height > MAX_THUMBNAIL_PIXELS:
+        raise ValueError("Thumbnail decoded pixel count is too large")
+    size = int(size)
+    if not 1 <= size <= MAX_THUMBNAIL_DIMENSION or size * size > MAX_THUMBNAIL_PIXELS:
+        raise ValueError("Thumbnail output dimensions are not allowed")
+    image = reader.read()
+    if image.isNull() or image.size() != dimensions:
+        raise ValueError("Thumbnail decoding failed")
+    return image.scaled(
+        size, size, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation
+    ).convertToFormat(QImage.Format.Format_RGBA8888)
 
 
 def load_thumbnail_image(url, size, requester=requests.get):

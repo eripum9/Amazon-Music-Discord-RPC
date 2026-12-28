@@ -6,9 +6,6 @@ import re
 import sys
 from pathlib import Path
 
-from packaging.requirements import Requirement
-from packaging.version import Version
-
 WINDOWS_DIR = Path(__file__).resolve().parent
 if str(WINDOWS_DIR) not in sys.path:
     sys.path.insert(0, str(WINDOWS_DIR))
@@ -16,26 +13,9 @@ if str(WINDOWS_DIR) not in sys.path:
 from config import APP_VERSION
 from security_trust import release_notes_trust_errors
 from updater import _extract_sha256, file_sha256
-from release_artifact import embedded_pillow_version
+from release_artifact import packaged_pillow_present
 
 VERSION_RE = re.compile(r'#define\s+MyAppVersion\s+"([^"]+)"')
-
-
-def declared_pillow_version(path=None):
-    requirements = Path(path) if path is not None else WINDOWS_DIR / "requirements.txt"
-    matches = []
-    for line in requirements.read_text(encoding="utf-8").splitlines():
-        if not line.strip() or line.lstrip().startswith(("#", "-")):
-            continue
-        requirement = Requirement(line)
-        if requirement.name.casefold() == "pillow":
-            matches.append(requirement)
-    if len(matches) != 1:
-        raise ValueError("Requirements must declare exactly one Pillow version")
-    pins = list(matches[0].specifier)
-    if len(pins) != 1 or pins[0].operator != "==" or "*" in pins[0].version:
-        raise ValueError("Requirements must pin an exact Pillow version")
-    return str(Version(pins[0].version))
 
 
 def installer_version():
@@ -51,7 +31,6 @@ def main():
     parser.add_argument("--checksum", default="")
     parser.add_argument("--allow-missing-installer", action="store_true")
     parser.add_argument("--executable", default="")
-    parser.add_argument("--expected-pillow", default="")
     args = parser.parse_args()
 
     errors = []
@@ -61,7 +40,7 @@ def main():
         "installer": str(Path(args.installer)),
         "checksum": "",
         "sha256": "",
-        "embedded_pillow": "",
+        "embedded_pillow": None,
     }
 
     if smoke["app_version"] != smoke["installer_version"]:
@@ -84,24 +63,16 @@ def main():
         errors.append(f"Installer not found: {installer}")
 
     if args.executable:
-        expected_pillow = args.expected_pillow
-        if not expected_pillow:
-            try:
-                expected_pillow = declared_pillow_version()
-            except (OSError, ValueError) as error:
-                errors.append(f"Could not read required Pillow version: {error}")
         executable = Path(args.executable)
         if not executable.exists():
             errors.append(f"Executable not found: {executable}")
         else:
             try:
-                smoke["embedded_pillow"] = embedded_pillow_version(executable)
+                smoke["embedded_pillow"] = packaged_pillow_present(executable)
             except Exception as error:
                 errors.append(f"Could not inspect packaged Pillow: {error}")
-            if expected_pillow and smoke["embedded_pillow"] != expected_pillow:
-                errors.append(
-                    f"Packaged Pillow mismatch: expected {expected_pillow}, found {smoke['embedded_pillow'] or 'unknown'}"
-                )
+            if smoke["embedded_pillow"]:
+                errors.append("Unexpected Pillow in the packaged executable")
 
     if args.release_notes:
         notes = Path(args.release_notes)

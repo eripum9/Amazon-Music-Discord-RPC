@@ -134,22 +134,12 @@ def test_official_release_workflow_keeps_trust_guards():
     )
     assert Version(next(iter(pip_pin.specifier)).version) >= Version("26.2.1")
     assert "pip==26.1.2" not in lock
-    pillow_pin = next(
-        Requirement(line.rstrip(" \\"))
-        for line in lock.splitlines()
-        if line.lower().startswith("pillow==")
-    )
-    assert Version(next(iter(pillow_pin.specifier)).version) >= Version("13.0.0")
-    assert "pillow==12.2.0" not in lock
+    assert "pillow" not in lock.lower()
+    assert "pillow" not in requirements.lower()
+    assert "'PIL'," in spec
     assert "--hash=sha256:" in lock
     assert "WINDOWS_SIGNING" not in workflow
     assert "signtool" not in workflow.lower()
-    declared_pillow = next(
-        Requirement(line)
-        for line in requirements.splitlines()
-        if line.lower().startswith("pillow==")
-    )
-    assert len(declared_pillow.specifier) == 1
     assert "subject-path: target/release/bundle/nsis/AmazonMusicRPC_Setup.exe" in workflow
     assert "--expected-pillow" not in workflow
 
